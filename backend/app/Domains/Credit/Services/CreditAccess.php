@@ -18,7 +18,7 @@ final class CreditAccess
     {
         $this->authorize($actor);
 
-        if ((! app(IntakeAccess::class)->allowed($actor) || $actor->can('credit.review') || $actor->can('credit.authorize') || $actor->can('credit.propose') || $actor->can('credit.disburse') || $actor->can('credit.collect') || $actor->can('credit.reverse')) && ! app(IntakeAccess::class)->global($actor)) {
+        if ((! app(IntakeAccess::class)->allowed($actor) || $actor->can('credit.review') || $actor->can('credit.authorize') || $actor->can('credit.propose') || $actor->can('credit.disburse') || $actor->can('credit.collect') || $actor->can('credit.reverse') || $actor->can('documents.print')) && ! app(IntakeAccess::class)->global($actor)) {
             return LoanApplication::where('branch_id', $actor->branch_id ?? '');
         }
 

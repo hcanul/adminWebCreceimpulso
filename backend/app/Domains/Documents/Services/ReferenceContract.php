@@ -20,12 +20,14 @@ final class ReferenceContract
         $words = $number.' PESOS '.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT).'/100 M.N.';
         $count = count($snapshot['terms']['members']);
         $date = CarbonImmutable::parse($snapshot['schedule'][15]['due_on'])->locale('es');
+        $city = trim($snapshot['branch_city'] ?? '') ?: '___________________________';
+        $reference['promissory_text'] = str_replace('EN LA CIUDAD DE ___________________________', 'EN LA CIUDAD DE :signing_city', $reference['promissory_text']);
         $replace = [':amount_words_number' => $number, ':amount_words' => $words,
             ':count_words' => mb_strtoupper($formatter->format($count)), ':count' => (string) $count,
             ':amount' => number_format(intdiv($cents, 100), 0, '.', ',').'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT),
             ':group' => $snapshot['group'], ':due_date' => mb_strtoupper($date->translatedFormat('d \D\E F \D\E\L Y')),
             // Signature data must not be guessed from generation/approval dates.
-            ':signing_city' => $snapshot['document_profile']['fields']['signing_place'] ?: '___________________________',
+            ':signing_city' => $city,
             ':signing_date' => '___________________________',
         ];
         foreach (['promissory_text', 'annex_text', 'rules_text', 'payment_conditions_text'] as $key) {

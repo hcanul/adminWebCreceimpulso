@@ -139,7 +139,7 @@ Route::middleware(['auth:sanctum', RequireActiveSession::class, RequireStaffAcco
     Route::get('/sources/{type}/{source}', [$c, 'index'])->whereIn('type', ['file', 'credit'])->whereUuid('source');
     Route::post('/sources/{type}/{source}', [$c, 'issue'])->whereIn('type', ['file', 'credit'])->whereUuid('source')->middleware('throttle:20,1');
     Route::get('/versions/{id}', [$c, 'show'])->whereUuid('id');
-    Route::post('/versions/{id}/print', [$c, 'print'])->whereUuid('id')->middleware('throttle:5,1');
+    Route::post('/versions/{id}/print', [$c, 'print'])->whereUuid('id')->middleware('throttle:10,1,document-print');
     Route::post('/versions/{id}/signed', [$c, 'attach'])->whereUuid('id')->middleware('throttle:10,1');
     Route::get('/signed/{id}', [$c, 'download'])->whereUuid('id')->middleware('throttle:30,1');
 });

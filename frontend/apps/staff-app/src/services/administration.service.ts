@@ -56,6 +56,7 @@ export const administrationService = {
   },
 };
 export const permissionLabels: Record<string, string> = {
+  'documents.print': 'Generar e imprimir contratos y documentos de créditos de la sucursal',
   'cash.view': 'Consultar mis cortes de caja',
   'cash.close': 'Cerrar mis cobros por día y sucursal',
   'cash.audit': 'Consultar cortes de otros cajeros en las sucursales permitidas',

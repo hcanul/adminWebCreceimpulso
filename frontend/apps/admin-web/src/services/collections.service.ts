@@ -13,8 +13,9 @@ export interface CollectionInput {
   bank_reference: string | null;
   deposited_on: string | null;
   notes: string | null;
-  confirmed: boolean;
-  contributions: Contribution[];
+  confirmed?: boolean;
+  contributions?: Contribution[];
+  member_payments?: Array<{ client_id: string; amount: string; late_fee_amount: string }>;
 }
 export interface LateFeeState {
   enabled: boolean;
@@ -34,9 +35,12 @@ export interface LateFeeState {
   }[];
 }
 export interface CollectionMember {
+  weekly_payment?: string;
+  suggested_payment?: string;
   installment_balance?: string;
   installment_due?: string;
   late_fee_balance?: string;
+  late_fee_paid?: string;
   client_id: string;
   name: string;
   folio: string;

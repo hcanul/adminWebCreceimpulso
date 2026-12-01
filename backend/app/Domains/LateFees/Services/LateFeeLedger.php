@@ -122,6 +122,7 @@ final class LateFeeLedger
             $member['installment_balance'] = $member['balance'];
             $member['installment_due'] = $member['due'];
             $member['late_fee_balance'] = Money::money($fee);
+            $member['late_fee_paid'] = Money::money(collect($state['charges'])->where('client_id', $member['client_id'])->sum(fn ($row) => Money::scaled($row['paid'])));
             if ($fee > 0) {
                 $oldest = collect($state['charges'])->where('client_id', $member['client_id'])->filter(fn ($r) => Money::scaled($r['balance']) > 0)->min('charged_on');
                 $days = (int) CarbonImmutable::parse($oldest, 'America/Cancun')->diffInDays(now('America/Cancun')->startOfDay()) + 1;

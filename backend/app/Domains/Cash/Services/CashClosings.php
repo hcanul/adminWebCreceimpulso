@@ -40,7 +40,7 @@ final class CashClosings
 
     public function pending(User $actor, string $branch, string $date): Builder
     {
-        return DB::table('credit_payments as p')->where('p.branch_id', $branch)->where('p.actor_id', $actor->id)->where('p.received_on', $date)
+        return DB::table('credit_payments as p')->where('p.branch_id', $branch)->where('p.actor_id', $actor->id)->where('p.received_on', $date)->whereRaw('COALESCE(p.cash_cut_amount, p.amount) > 0')
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('credit_payment_reversals as r')->whereColumn('r.credit_payment_id', 'p.id'))
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('cash_closing_payments as c')->whereColumn('c.credit_payment_id', 'p.id'));
     }
@@ -70,7 +70,7 @@ final class CashClosings
         return DB::transaction(function () use ($actor, $branch, $date, $page) {
             // Collection and closing use this same lock: a payment cannot slip into a reviewed batch.
             User::whereKey($actor->id)->lockForUpdate()->firstOrFail();
-            $rows = $this->pending($actor, $branch, $date)->orderBy('p.id')->get(['p.id', 'p.method', 'p.amount']);
+            $rows = $this->pending($actor, $branch, $date)->orderBy('p.id')->get(['p.id', 'p.method', DB::raw('COALESCE(p.cash_cut_amount, p.amount) as amount'), 'p.cash_cut_amount']);
 
             return $this->summary($rows) + ['payments' => $this->paymentDetails($this->pending($actor, $branch, $date), $page)];
         });
@@ -79,7 +79,7 @@ final class CashClosings
     public function paymentDetails(Builder $query, int $page)
     {
         $page = $query->join('loan_applications as l', 'l.id', '=', 'p.loan_application_id')
-            ->orderBy('p.created_at')->orderBy('p.id')->paginate(30, ['p.id', 'p.received_on', 'p.method', 'p.amount', 'p.bank_name', 'p.bank_reference', 'p.deposited_on', 'l.folio as credit_folio', 'p.number'], 'page', $page);
+            ->orderBy('p.created_at')->orderBy('p.id')->paginate(30, ['p.id', 'p.received_on', 'p.method', DB::raw('COALESCE(p.cash_cut_amount, p.amount) as amount'), 'p.cash_cut_amount', 'p.bank_name', 'p.bank_reference', 'p.deposited_on', 'l.folio as credit_folio', 'p.number'], 'page', $page);
         $page->setCollection($this->withBreakdown($page->getCollection()));
 
         return $page;
@@ -92,7 +92,7 @@ final class CashClosings
         return $rows->map(function ($row) use ($fees) {
             $id = $row->credit_payment_id ?? $row->id;
             $total = Money::scaled((string) $row->amount);
-            $fee = ($fees[$id] ?? collect())->sum(fn ($a) => Money::scaled($a->amount));
+            $fee = isset($row->cash_cut_amount) ? 0 : ($fees[$id] ?? collect())->sum(fn ($a) => Money::scaled($a->amount));
             abort_unless($fee <= $total, 409, 'El desglose de mora no coincide con el cobro.');
             $row->amount = Money::money($total);
             $row->late_fee_amount = Money::money($fee);
@@ -124,7 +124,7 @@ final class CashClosings
             ->join('cash_closing_payments as c', 'c.credit_payment_id', '=', 'p.id')
             ->join('loan_applications as l', 'l.id', '=', 'p.loan_application_id')
             ->where('c.cash_closing_id', $id)->orderBy('p.created_at')->orderBy('p.id')
-            ->get(['p.id', 'p.received_on', 'p.method', 'p.amount', 'p.bank_name', 'p.bank_reference', 'p.deposited_on', 'l.folio as credit_folio', 'p.number'])
+            ->get(['p.id', 'p.received_on', 'p.method', DB::raw('COALESCE(p.cash_cut_amount, p.amount) as amount'), 'p.cash_cut_amount', 'p.bank_name', 'p.bank_reference', 'p.deposited_on', 'l.folio as credit_folio', 'p.number'])
             ->map(function ($payment) {
                 $payment->amount = Money::money(Money::scaled((string) $payment->amount));
 
@@ -142,7 +142,7 @@ final class CashClosings
             ->join('credit_payments as p', 'p.id', '=', 'r.credit_payment_id')
             ->join('loan_applications as l', 'l.id', '=', 'p.loan_application_id')
             ->where('c.cash_closing_id', $id)->orderBy('r.created_at')->orderBy('r.id')
-            ->get(['l.folio as credit_folio', 'p.number', 'r.id', 'r.credit_payment_id', 'r.actor_name', 'r.amount', 'r.method', 'r.reason', 'r.reversed_on'])
+            ->get(['l.folio as credit_folio', 'p.number', 'r.id', 'r.credit_payment_id', 'r.actor_name', DB::raw('COALESCE(p.cash_cut_amount, r.amount) as amount'), 'p.cash_cut_amount', 'r.method', 'r.reason', 'r.reversed_on'])
             ->map(function ($adjustment) {
                 $adjustment->amount = Money::money(Money::scaled((string) $adjustment->amount));
 
@@ -170,7 +170,7 @@ final class CashClosings
         abort_unless($row, 404);
         $q = DB::table('credit_payments as p')->join('cash_closing_payments as c', 'c.credit_payment_id', '=', 'p.id')->where('c.cash_closing_id', $id);
 
-        $adjustments = DB::table('credit_payment_reversals as r')->join('cash_closing_payments as c', 'c.credit_payment_id', '=', 'r.credit_payment_id')->join('credit_payments as p', 'p.id', '=', 'r.credit_payment_id')->join('loan_applications as l', 'l.id', '=', 'p.loan_application_id')->where('c.cash_closing_id', $id)->orderByDesc('r.created_at')->paginate(30, ['l.folio as credit_folio', 'p.number', 'r.id', 'r.credit_payment_id', 'r.actor_name', 'r.amount', 'r.method', 'r.reason', 'r.reversed_on'], 'adjustments_page', $adjustmentsPage)->through(function ($r) {
+        $adjustments = DB::table('credit_payment_reversals as r')->join('cash_closing_payments as c', 'c.credit_payment_id', '=', 'r.credit_payment_id')->join('credit_payments as p', 'p.id', '=', 'r.credit_payment_id')->join('loan_applications as l', 'l.id', '=', 'p.loan_application_id')->where('c.cash_closing_id', $id)->orderByDesc('r.created_at')->paginate(30, ['l.folio as credit_folio', 'p.number', 'r.id', 'r.credit_payment_id', 'r.actor_name', DB::raw('COALESCE(p.cash_cut_amount, r.amount) as amount'), 'p.cash_cut_amount', 'r.method', 'r.reason', 'r.reversed_on'], 'adjustments_page', $adjustmentsPage)->through(function ($r) {
             $r->amount = Money::money(Money::scaled((string) $r->amount));
 
             return $r;

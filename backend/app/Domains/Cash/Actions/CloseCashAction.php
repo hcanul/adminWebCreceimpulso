@@ -32,7 +32,7 @@ final class CloseCashAction
 
                     return $existing->id;
                 }
-                $rows = $service->pending($actor, $v['branch_id'], $v['business_date'])->orderBy('p.id')->lockForUpdate()->get(['p.id', 'p.method', 'p.amount']);
+                $rows = $service->pending($actor, $v['branch_id'], $v['business_date'])->orderBy('p.id')->lockForUpdate()->get(['p.id', 'p.method', DB::raw('COALESCE(p.cash_cut_amount, p.amount) as amount'), 'p.cash_cut_amount']);
                 abort_if($rows->isEmpty(), 409, 'No hay cobros pendientes para este día y sucursal.');
                 $totals = $service->summary($rows);
                 abort_unless(hash_equals($totals['version'], $v['version']), 409, 'Los cobros pendientes cambiaron. Actualiza y revisa el corte.');

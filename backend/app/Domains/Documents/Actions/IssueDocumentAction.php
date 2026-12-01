@@ -27,7 +27,7 @@ final class IssueDocumentAction
             }
             $version = $type === 'file' ? $source->version : $source->authorization_version;
             $key = ['source_type' => $type, 'source_id' => $sourceId, 'kind' => $kind, 'source_version' => $version, 'template_version' => match ($kind) {
-                'promissory_review' => 3, 'contract_review' => 2, 'contract_reference', 'promissory_reference' => 1,
+                'promissory_review' => 3, 'contract_review' => 2, 'contract_reference', 'promissory_reference' => 2,
                 'dossier', 'installation', 'authorization' => 2, default => 1
             }];
             $existing = DB::table('document_versions')->where($key)->value('id');
@@ -35,7 +35,7 @@ final class IssueDocumentAction
                 return $existing;
             }
             $team = Team::withTrashed()->with(['branch', 'promoter'])->findOrFail($source->team_id);
-            $snapshot = ['branch' => $team->branch?->name, 'group' => $team->name, 'promoter' => $team->promoter?->name, 'status' => $source->status, 'source_version' => $version];
+            $snapshot = ['branch_city' => $team->branch?->city, 'branch' => $team->branch?->name, 'group' => $team->name, 'promoter' => $team->promoter?->name, 'status' => $source->status, 'source_version' => $version];
             if ($type === 'file') {
                 $fields = $source->fields ?? [];
                 $fields['city_id'] = $snapshot['branch'];

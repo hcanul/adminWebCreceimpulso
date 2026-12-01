@@ -67,6 +67,18 @@ final class CreditCollections
             $today = now('America/Cancun')->toDateString();
             $fees = app(LateFeeLedger::class)->state($locked, $rows);
             $members = app(LateFeeLedger::class)->members($this->memberBalances($rows, $locked->approved_snapshot['members'] ?? [], $today), $fees);
+            $approvedMembers = collect($locked->approved_snapshot['members'] ?? [])->keyBy('client_id');
+            $members = $members->map(function ($member) use ($rows, $approvedMembers) {
+                $next = $rows->first(fn ($row) => $row->client_id === $member['client_id']
+                    && CreditCalculator::scaled((string) $row->amount_due) > CreditCalculator::scaled((string) $row->amount_paid));
+                $nextRemaining = $next ? CreditCalculator::scaled((string) $next->amount_due) - CreditCalculator::scaled((string) $next->amount_paid) : 0;
+                $quotaDue = CreditCalculator::scaled($member['installment_due'] ?? $member['due']);
+                $suggested = $quotaDue > 0 ? $quotaDue : $nextRemaining;
+                $member['weekly_payment'] = $approvedMembers->get($member['client_id'])['estimate']['weekly_payment'] ?? '0.00';
+                $member['suggested_payment'] = CreditCalculator::money(min(CreditCalculator::scaled($member['balance']), $suggested));
+
+                return $member;
+            });
             $payments = DB::table('credit_payments')->where('loan_application_id', $loan->id)->orderByDesc('number')->paginate(20, ['id', 'actor_name', 'received_on', 'method', 'amount', 'bank_name', 'bank_reference', 'deposited_on', 'notes', 'created_at'], 'page', $page);
             $allocations = DB::table('credit_payment_allocations as a')->join('loan_installments as i', 'i.id', '=', 'a.loan_installment_id')->whereIn('a.credit_payment_id', collect($payments->items())->pluck('id'))->get(['a.credit_payment_id', 'a.payer_client_id', 'a.amount', 'i.client_id', 'i.number', 'i.due_on'])->concat(app(LateFeeLedger::class)->allocations(collect($payments->items())->pluck('id')->all()))->groupBy('credit_payment_id');
             $reversals = DB::table('credit_payment_reversals')->whereIn('credit_payment_id', collect($payments->items())->pluck('id'))->get(['credit_payment_id', 'id', 'actor_name', 'reason', 'reversed_on'])->keyBy('credit_payment_id');

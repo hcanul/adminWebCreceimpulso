@@ -46,9 +46,10 @@ final class ClientContractAccessTest extends TestCase
         $this->getJson('/api/documents/versions/'.$id)->assertOk();
         $this->assertDatabaseCount('client_accounts', 0);
         $body = $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk()->json('html');
-        preg_match('/Ci[a-f0-9]{20}/', $body, $m);
+        preg_match('/Ci[A-Za-z0-9]{6}/', $body, $m);
         $this->assertNotEmpty($m);
         $pass = $m[0];
+        $this->assertSame(8, strlen($pass));
         $a = ClientAccount::where('client_id', $c->id)->firstOrFail();
         $this->assertTrue(Hash::check($pass, $a->password));
         $this->assertTrue($a->must_change_password);
@@ -68,7 +69,7 @@ final class ClientContractAccessTest extends TestCase
         [$staff, $client, $id] = $this->fixture();
         $client->update(['status' => 'prospecto']);
         $html = $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk()->json('html');
-        preg_match('/Ci[a-f0-9]{20}/', $html, $match);
+        preg_match('/Ci[A-Za-z0-9]{6}/', $html, $match);
         $this->assertNotEmpty($match);
         $this->assertSame('prospecto', $client->fresh()->status);
         $this->assertDatabaseCount('client_accounts', 1);
@@ -113,7 +114,7 @@ final class ClientContractAccessTest extends TestCase
     {
         [$u,$c,$id] = $this->fixture();
         $body = $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk()->json('html');
-        preg_match('/Ci[a-f0-9]{20}/', $body, $m);
+        preg_match('/Ci[A-Za-z0-9]{6}/', $body, $m);
         app('auth')->forgetGuards();
         $token = $this->postJson('/api/client/login', ['identifier' => $c->folio, 'password' => $m[0]])->assertOk()->assertJsonPath('must_change_password', true)->json('token');
         app('auth')->forgetGuards();
@@ -134,7 +135,7 @@ final class ClientContractAccessTest extends TestCase
     {
         [$u,$c,$id] = $this->fixture();
         $body = $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk()->json('html');
-        preg_match('/Ci[a-f0-9]{20}/', $body, $m);
+        preg_match('/Ci[A-Za-z0-9]{6}/', $body, $m);
         $this->travel(7)->days();
         app('auth')->forgetGuards();
         $this->postJson('/api/client/login', ['identifier' => $c->folio, 'password' => $m[0]])->assertUnprocessable();

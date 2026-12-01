@@ -18,7 +18,7 @@ final readonly class DisburseCreditData
             'disbursed_on' => $data['disbursed_on'], 'first_due_on' => $data['first_due_on'],
             'bank_name' => trim($data['bank_name'] ?? '') ?: null,
             'bank_reference' => trim($data['bank_reference'] ?? '') ?: null,
-            'notes' => trim($data['notes']),
+            'notes' => trim($data['notes'] ?? ''),
             ...(isset($data['signed_confirmed']) ? ['signed_confirmed' => (bool) $data['signed_confirmed']] : []),
         ]);
     }

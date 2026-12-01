@@ -19,10 +19,12 @@ final class DocumentAccess
             abort_unless($type === 'file', 404);
             $intake = app(IntakeAccess::class);
             $q = ClientApplication::query();
-            if ($intake->allowed($actor)) {
+            if ($actor->can('documents.print')) {
+                if (! $intake->global($actor)) $q->where('branch_id', $actor->branch_id ?? '');
+            } elseif ($intake->allowed($actor)) {
                 $q->whereIn('team_id', $intake->teams($actor)->select('id'));
             } else {
-                abort_unless($actor->can('credit.review') || $actor->can('credit.authorize'), 403);
+                abort_unless($actor->can('credit.review') || $actor->can('credit.authorize') || $actor->can('documents.print'), 403);
                 $visibleLoans = app(CreditAccess::class)->query($actor)->select('id');
                 $q->whereExists(fn ($sub) => $sub->selectRaw('1')->from('loan_participations as p')->join('loan_applications as l', 'l.id', '=', 'p.loan_application_id')->whereIn('l.id', $visibleLoans)->whereColumn('l.team_id', 'client_applications.team_id')->whereColumn('p.client_id', 'client_applications.client_id'));
                 if (! $intake->global($actor)) {

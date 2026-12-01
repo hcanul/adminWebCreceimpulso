@@ -127,6 +127,12 @@ final class CreditAuthorization
 
     public function calculateAuthorization(LoanApplication $loan, array $conditions): array
     {
+        // Older mobile builds may send bank_transfer. New authorizations use one banking channel.
+        $repayment = $conditions['repayment_method'] === 'cash_branch' ? 'cash_branch' : 'bank_deposit';
+        $disbursement = $conditions['disbursement_method'] === 'cash_branch' ? 'cash_branch' : 'bank_deposit';
+        if ($repayment !== $disbursement) {
+            throw ValidationException::withMessages(['repayment_method' => 'La forma de pago y el desembolso deben coincidir: ambos en efectivo o ambos por depósito bancario.']);
+        }
         $rate = \App\Models\Rate::where('is_active', true)->where('calculation_method', 'weekly_per_thousand')->lockForUpdate()->findOrFail($conditions['rate_id']);
         abort_unless(hash_equals($rate->terms_hash, $conditions['rate_signature']), 409, 'La tasa cambió. Vuelve a seleccionarla y revisa el cálculo.');
         $original = $loan->request_snapshot;
@@ -138,7 +144,7 @@ final class CreditAuthorization
         $terms = $this->calculate($calculation, new ProposeCreditData(
             $loan->authorization_version,
             array_map(fn ($row) => ['client_id' => $row['client_id'], 'amount_proposed' => $row['amount_approved']], $conditions['participants']),
-            $conditions['disbursement_method'], $conditions['repayment_method'], ''
+            $disbursement, $repayment, ''
         ));
         $terms['workflow'] = 'direct';
 

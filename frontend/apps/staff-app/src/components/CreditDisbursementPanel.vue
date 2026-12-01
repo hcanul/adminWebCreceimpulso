@@ -72,7 +72,7 @@
           v-model="notes"
           outlined
           autogrow
-          label="Observaciones de la entrega"
+          label="Observaciones de la entrega (opcional)"
           maxlength="4000"
           :readonly="busy"
         />
@@ -106,8 +106,7 @@
             (loan.approved_snapshot?.workflow === 'direct' && !signedConfirmed) ||
             !confirmed ||
             !calendar.length ||
-            !!calendarError ||
-            !notes.trim()
+            !!calendarError
           "
           class="q-mt-md"
           @click="submit"

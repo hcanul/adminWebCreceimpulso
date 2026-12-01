@@ -47,6 +47,7 @@
                   <th>Integrante</th>
                   <th>Cuotas pendientes</th>
                   <th>Mora pendiente</th>
+                  <th>Mora cobrada</th>
                   <th>Saldo total</th>
                   <th>Exigible hoy</th>
                   <th>Atraso</th>
@@ -60,6 +61,7 @@
                   </td>
                   <td>{{ money(member.installment_balance ?? member.balance) }}</td>
                   <td>{{ money(member.late_fee_balance ?? '0.00') }}</td>
+                  <td>{{ money(member.late_fee_paid ?? '0.00') }}</td>
                   <td>{{ money(member.balance) }}</td>
                   <td>{{ money(member.due) }}</td>
                   <td :class="member.days_overdue ? 'text-negative' : ''">
@@ -80,33 +82,24 @@
         ><q-card-section
           ><h2>Registrar pago recibido</h2>
           <q-banner rounded class="bg-grey-2 q-mb-lg"
-            ><template v-if="data.late_fees?.enabled"
-              >Cada aportación cubre primero las cuotas exigibles más antiguas, después la mora
-              pendiente y finalmente adelanta cuotas.</template
-            ><template v-else
-              >Este crédito conserva sus condiciones anteriores: cada aportación cubre las cuotas
-              más antiguas y después adelanta cuotas; la simulación de mora no se cobra.</template
-            >
-            El interés pactado se conserva. La garantía se administra por separado.</q-banner
+            >Captura la cuota y la mora recibida por cada integrante. Las cuotas se aplican desde la
+            más antigua. La mora se identifica por separado en el comprobante y en el control de
+            cada clienta, sin incorporarse al corte ordinario.</q-banner
           >
           <q-form @submit="submit"
             ><fieldset :disabled="busy || !!pending" class="payment-fields">
               <div class="form-grid">
                 <q-input
-                  :model-value="
-                    loan?.repayment_method === 'bank_transfer'
-                      ? 'Transferencia bancaria'
-                      : bank
-                        ? 'Depósito bancario'
-                        : 'Efectivo en sucursal'
-                  "
+                  :model-value="bank ? 'Depósito bancario' : 'Efectivo en sucursal'"
                   outlined
                   readonly
                   label="Modalidad autorizada"
                 /><q-input
                   v-model="amount"
                   outlined
-                  label="Total recibido (MXN)"
+                  readonly
+                  hint="Se calcula a partir de los importes por integrante."
+                  label="Total por cobrar (MXN)"
                   inputmode="decimal"
                   maxlength="12"
                   :rules="[required]"
@@ -131,71 +124,63 @@
                     :rules="[required]"
                 /></template>
               </div>
-              <h3 class="text-subtitle1 text-weight-bold">Distribución del pago</h3>
+              <h3 class="text-subtitle1 text-weight-bold">Cobro por integrante</h3>
               <p>
-                Indica quién aporta y a qué integrante se aplica. Agrega otra aportación si el grupo
-                cubre un faltante.
+                Modifica la cuota o la mora que se está cobrando. Usa cero si no hay abono. La mora
+                no cobrada queda pendiente y se controla por clienta fuera del corte ordinario.
               </p>
-              <div v-for="(row, index) in contributions" :key="row.key" class="contribution-row">
-                <FilterSelect
-                  v-model="row.payer_client_id"
-                  outlined
-                  emit-value
-                  map-options
-                  :options="memberOptions"
-                  label="Quién aporta"
-                  :rules="[required]"
-                />
-                <FilterSelect
-                  v-model="row.client_id"
-                  outlined
-                  emit-value
-                  map-options
-                  :options="memberOptions"
-                  label="Aplicar al crédito de"
-                  :rules="[required]"
-                />
+              <div v-for="row in contributions" :key="row.key" class="member-payment-row">
+                <div>
+                  <strong>{{ memberName(row.client_id) }}</strong>
+                  <p class="text-caption">
+                    Cuota semanal: {{ money(memberBalance(row.client_id)?.weekly_payment) }} ·
+                    Cuotas exigibles:
+                    {{
+                      money(
+                        memberBalance(row.client_id)?.installment_due ??
+                          memberBalance(row.client_id)?.due,
+                      )
+                    }}
+                    · Mora calculada:
+                    {{ money(memberBalance(row.client_id)?.late_fee_balance ?? '0.00') }}
+                  </p>
+                </div>
                 <q-input
                   v-model="row.amount"
                   outlined
-                  label="Importe (MXN)"
+                  stack-label
+                  :label="`Importe de ${memberName(row.client_id)} (MXN)`"
                   inputmode="decimal"
                   maxlength="11"
                   :rules="[required]"
                 />
-                <q-btn
-                  flat
-                  round
-                  icon="delete_outline"
-                  color="negative"
-                  aria-label="Quitar aportación"
-                  :disable="contributions.length === 1"
-                  @click="contributions.splice(index, 1)"
+                <q-input
+                  v-model="row.late_fee_amount"
+                  outlined
+                  stack-label
+                  :label="`Mora de ${memberName(row.client_id)} (MXN)`"
+                  inputmode="decimal"
+                  maxlength="11"
+                  :rules="[required]"
                 />
               </div>
-              <q-btn
-                outline
-                no-caps
-                icon="add"
-                label="Agregar aportación"
-                :disable="contributions.length >= 100"
-                @click="addContribution"
-              />
-              <p class="text-weight-bold q-mt-md">
-                Total distribuido:
-                {{ distributed === null ? 'Revisa los importes' : money(distributed) }}
-              </p>
+              <div class="payment-totals q-my-md">
+                <p>
+                  Total de cuotas por cobrar: <strong>{{ money(quotaTotal) }}</strong>
+                </p>
+                <p>
+                  Mora por cobrar: <strong>{{ money(feeTotal) }}</strong>
+                </p>
+                <p>
+                  Total por cobrar: <strong>{{ money(distributed) }}</strong>
+                </p>
+              </div>
               <q-input
                 v-model="notes"
                 outlined
                 type="textarea"
                 label="Observaciones (opcional)"
                 maxlength="2000"
-                class="q-mt-md"
-              />
-              <q-checkbox
-                v-model="confirmed"
-                label="Confirmo que recibí y cotejé el efectivo o el ticket bancario y revisé la distribución."
                 class="q-mt-md"
               />
             </fieldset>
@@ -207,7 +192,7 @@
               label="Confirmar cobro"
               icon="payments"
               :loading="busy"
-              :disable="!confirmed || loading"
+              :disable="loading"
               class="q-mt-md"
           /></q-form>
           <q-banner v-if="pending" class="bg-orange-1 q-mt-md"
@@ -265,8 +250,7 @@
                 <table class="collection-table">
                   <thead>
                     <tr>
-                      <th>Aporta</th>
-                      <th>Se aplica a</th>
+                      <th>Integrante</th>
                       <th>Cuota</th>
                       <th>Vencimiento</th>
                       <th>Importe</th>
@@ -274,7 +258,6 @@
                   </thead>
                   <tbody>
                     <tr v-for="(allocation, i) in payment.allocations" :key="i">
-                      <td>{{ memberName(allocation.payer_client_id) }}</td>
                       <td>{{ memberName(allocation.client_id) }}</td>
                       <td>
                         {{ allocation.kind === 'late_fee' ? 'Mora de cuota' : 'Cuota' }}
@@ -305,13 +288,13 @@
   </q-page>
 </template>
 <script setup lang="ts">
+import { watch } from 'vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { onBeforeRouteLeave, useRoute } from 'vue-router';
 import { isAxiosError } from 'axios';
-import FilterSelect from '../components/FilterSelect.vue';
 import { creditService, type CreditApplication } from '../services/credit.service';
-import { type CollectionInput, type Contribution } from '../services/collections.service';
+import { type CollectionInput } from '../services/collections.service';
 import { useAuthStore } from '../stores/auth.store';
 import { useCollectionsStore } from '../stores/collections.store';
 import { administrationError } from '../services/administration.service';
@@ -329,39 +312,66 @@ const amount = ref(''),
   bankName = ref(''),
   bankReference = ref(''),
   depositedOn = ref(''),
-  notes = ref(''),
-  confirmed = ref(false);
-const contributions = ref<(Contribution & { key: string })[]>([]);
+  notes = ref('');
+const contributions = ref<
+  Array<{ key: string; client_id: string; amount: string; late_fee_amount: string }>
+>([]);
+const captureBaseline = ref('');
 const pending = ref<CollectionInput | null>(null);
 const bank = computed(() =>
   ['bank_deposit', 'bank_transfer'].includes(loan.value?.repayment_method ?? ''),
 );
 const required = (v: string) => !!v?.trim() || 'Completa este campo';
-const memberOptions = computed(
-  () =>
-    data.value?.members.map((m) => ({ value: m.client_id, label: `${m.name} · ${m.folio}` })) ?? [],
-);
+const memberBalance = (id: string) => data.value?.members.find((member) => member.client_id === id);
 const memberName = (clientId: string) =>
   data.value?.members.find((m) => m.client_id === clientId)?.name ?? clientId;
-const distributed = computed(() => {
+const quotaTotal = computed(() => {
   try {
-    return decimal(contributions.value.reduce((total, r) => total + cents(r.amount), 0n));
+    return decimal(contributions.value.reduce((sum, row) => sum + cents(row.amount), 0n));
   } catch {
     return null;
   }
 });
-const dirty = computed(
-  () =>
-    !!(
-      amount.value ||
-      bankReference.value ||
-      bankName.value ||
-      depositedOn.value ||
-      notes.value ||
-      confirmed.value ||
-      contributions.value.some((r) => r.amount || r.client_id || r.payer_client_id)
-    ),
+const feeTotal = computed(() => {
+  try {
+    return decimal(contributions.value.reduce((sum, row) => sum + cents(row.late_fee_amount), 0n));
+  } catch {
+    return null;
+  }
+});
+const distributed = computed(() =>
+  quotaTotal.value !== null && feeTotal.value !== null
+    ? decimal(cents(quotaTotal.value) + cents(feeTotal.value))
+    : null,
 );
+const captureState = () =>
+  JSON.stringify([
+    contributions.value.map((row) => [row.client_id, row.amount, row.late_fee_amount]),
+    bankReference.value,
+    bankName.value,
+    depositedOn.value,
+    notes.value,
+  ]);
+const dirty = computed(() => !!captureBaseline.value && captureState() !== captureBaseline.value);
+watch(distributed, (value) => {
+  amount.value = value ?? '';
+});
+function prepareContributions() {
+  contributions.value = (data.value?.members ?? [])
+    .filter((member) => cents(member.balance) > 0n)
+    .map((member) => ({
+      key: crypto.randomUUID(),
+      client_id: member.client_id,
+      late_fee_amount: member.late_fee_balance ?? '0.00',
+      amount:
+        member.suggested_payment ??
+        (cents(member.due) > 0n
+          ? (member.installment_due ?? member.due)
+          : (member.weekly_payment ?? '0.00')),
+    }));
+  amount.value = distributed.value ?? '';
+  captureBaseline.value = captureState();
+}
 const summary = computed(() =>
   [
     { label: 'Saldo total', field: 'balance' as const },
@@ -373,14 +383,6 @@ const summary = computed(() =>
     warning: c.field === 'overdue',
   })),
 );
-function addContribution() {
-  contributions.value.push({
-    key: crypto.randomUUID(),
-    client_id: '',
-    payer_client_id: '',
-    amount: '',
-  });
-}
 async function loadHistory(page: number) {
   loading.value = true;
   try {
@@ -393,30 +395,28 @@ async function loadHistory(page: number) {
   }
 }
 async function submit() {
-  if (busy.value || pending.value || !data.value || !confirmed.value) return;
+  if (busy.value || pending.value || !data.value) return;
   try {
     if (
       cents(amount.value) <= 0n ||
       distributed.value === null ||
       cents(amount.value) !== cents(distributed.value)
     )
-      throw Error('El total recibido debe coincidir con la distribución.');
-    const perClient = new Map<string, bigint>();
+      throw Error(
+        'Revisa los importes de cuotas y mora. El total por cobrar debe ser mayor a cero.',
+      );
     for (const row of contributions.value) {
-      if (!row.client_id || !row.payer_client_id || cents(row.amount) <= 0n)
-        throw Error('Completa todas las aportaciones con importes positivos.');
-      perClient.set(row.client_id, (perClient.get(row.client_id) ?? 0n) + cents(row.amount));
-    }
-    for (const [clientId, total] of perClient) {
-      const member = data.value.members.find((m) => m.client_id === clientId);
-      if (!member || total > cents(member.balance))
-        throw Error('La distribución supera el saldo de una integrante.');
+      const member = memberBalance(row.client_id);
+      if (!member || cents(row.amount) > cents(member.installment_balance ?? member.balance))
+        throw Error('El importe supera el saldo de cuotas de una integrante.');
+      if (cents(row.late_fee_amount) > cents(member.late_fee_balance ?? '0.00'))
+        throw Error('La mora a cobrar supera la mora pendiente de una integrante.');
     }
     busy.value = true;
     if (
       !(await alerts.confirm(
         'Confirmar pago recibido',
-        `${money(amount.value)} en ${bank.value ? 'depósito bancario' : 'efectivo'}. ${data.value.late_fees?.enabled ? 'Se cubrirán cuotas exigibles, mora y después adelantos.' : 'Se cubrirán las cuotas más antiguas y después adelantos.'} Este registro no se puede editar.`,
+        `${money(amount.value)} en ${bank.value ? 'depósito bancario' : 'efectivo'}. Las cuotas se aplicarán desde la más antigua; la mora se registrará por separado. Cuotas: ${money(quotaTotal.value)}. Mora: ${money(feeTotal.value)}, fuera del corte ordinario. Este registro no se puede editar.`,
         'Sí, registrar cobro',
       ))
     )
@@ -430,12 +430,13 @@ async function submit() {
       bank_reference: bank.value ? bankReference.value.trim() : null,
       deposited_on: bank.value ? depositedOn.value : null,
       notes: notes.value.trim() || null,
-      confirmed: true,
-      contributions: contributions.value.map((r) => ({
-        client_id: r.client_id,
-        payer_client_id: r.payer_client_id,
-        amount: decimal(cents(r.amount)),
-      })),
+      member_payments: contributions.value
+        .filter((row) => cents(row.amount) > 0n || cents(row.late_fee_amount) > 0n)
+        .map((row) => ({
+          client_id: row.client_id,
+          amount: decimal(cents(row.amount)),
+          late_fee_amount: decimal(cents(row.late_fee_amount)),
+        })),
     };
     await savePending();
   } catch (e) {
@@ -454,11 +455,9 @@ async function savePending() {
     bankName.value = '';
     depositedOn.value = '';
     notes.value = '';
-    confirmed.value = false;
-    contributions.value = [];
-    addContribution();
+    prepareContributions();
     error.value = '';
-    await alerts.success('Cobro registrado; distribución disponible en el comprobante');
+    await alerts.success('Cobro registrado; cuotas y mora disponibles en el comprobante');
   } catch (e) {
     error.value = administrationError(e);
     if (
@@ -469,7 +468,7 @@ async function savePending() {
       pending.value = null;
       if (e.response.status === 409) {
         await store.load(id);
-        confirmed.value = false;
+        prepareContributions();
       }
     }
     await alerts.error(error.value);
@@ -504,12 +503,12 @@ onBeforeRouteLeave(
 );
 onMounted(async () => {
   store.clear();
-  addContribution();
   window.addEventListener('beforeunload', beforeUnload);
   loading.value = true;
   try {
     loan.value = await creditService.get(id);
     await store.load(id);
+    prepareContributions();
   } catch (e) {
     error.value = administrationError(e);
   } finally {
@@ -522,6 +521,24 @@ onUnmounted(() => {
 });
 </script>
 <style scoped>
+.member-payment-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px 180px;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid #eee;
+  align-items: center;
+}
+.payment-totals {
+  padding: 16px;
+  background: #faf5f7;
+  border-radius: 12px;
+}
+@media (max-width: 750px) {
+  .member-payment-row {
+    grid-template-columns: 1fr;
+  }
+}
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -534,10 +551,13 @@ onUnmounted(() => {
 }
 .contribution-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 160px 44px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 180px 44px;
   align-items: start;
   gap: 12px;
   margin-bottom: 12px;
+}
+.contribution-row--additional .contribution-member {
+  grid-column: 1 / -1;
 }
 .payment-fields {
   border: 0;

@@ -24,11 +24,11 @@ final class CentralCashReport
         if ($filters['branch_id'] ?? null) {
             $cash->authorizeBranch($actor, $filters['branch_id']);
         }
-        $payments = DB::table('credit_payments as p')->select(['p.id', 'p.id as payment_id', 'p.loan_application_id', 'p.branch_id', 'p.actor_id', 'p.received_on as event_on', 'p.created_at', 'p.method', 'p.amount', 'p.bank_name', 'p.bank_reference', 'p.deposited_on', 'p.number'])->selectRaw("'payment' as kind");
+        $payments = DB::table('credit_payments as p')->select(['p.id', 'p.id as payment_id', 'p.loan_application_id', 'p.branch_id', 'p.actor_id', 'p.received_on as event_on', 'p.created_at', 'p.method', DB::raw('COALESCE(p.cash_cut_amount, p.amount) as amount'), 'p.bank_name', 'p.bank_reference', 'p.deposited_on', 'p.number'])->selectRaw("'payment' as kind");
         $reversals = DB::table('credit_payment_reversals as r')->join('credit_payments as p', 'p.id', '=', 'r.credit_payment_id')
-            ->select(['r.id', 'p.id as payment_id', 'p.loan_application_id', 'p.branch_id', 'p.actor_id', 'r.reversed_on as event_on', 'r.created_at', 'r.method', 'r.amount', 'p.bank_name', 'p.bank_reference', 'p.deposited_on', 'p.number'])->selectRaw("'reversal' as kind");
-        $payments->whereBetween('p.received_on', [$filters['from'], $filters['to']]);
-        $reversals->whereBetween('r.reversed_on', [$filters['from'], $filters['to']]);
+            ->select(['r.id', 'p.id as payment_id', 'p.loan_application_id', 'p.branch_id', 'p.actor_id', 'r.reversed_on as event_on', 'r.created_at', 'r.method', DB::raw('COALESCE(p.cash_cut_amount, r.amount) as amount'), 'p.bank_name', 'p.bank_reference', 'p.deposited_on', 'p.number'])->selectRaw("'reversal' as kind");
+        $payments->whereRaw('COALESCE(p.cash_cut_amount, p.amount) > 0')->whereBetween('p.received_on', [$filters['from'], $filters['to']]);
+        $reversals->whereRaw('COALESCE(p.cash_cut_amount, r.amount) > 0')->whereBetween('r.reversed_on', [$filters['from'], $filters['to']]);
         $events = DB::query()->fromSub($payments->unionAll($reversals), 'e')->whereBetween('e.event_on', [$filters['from'], $filters['to']]);
         if (! app(IntakeAccess::class)->global($actor)) {
             $events->where('e.branch_id', $actor->branch_id ?? '');

@@ -7,6 +7,7 @@
         Confirma los montos otorgados y las condiciones definitivas. Los montos solicitados se
         conservan.
       </p>
+      <p><strong>Fecha de solicitud:</strong> {{ requestedDate }}</p>
       <q-banner v-if="error" class="bg-red-1 text-negative" style="white-space: pre-line"
         >{{ error
         }}<q-btn flat no-caps label="Recargar condiciones" :disable="busy" @click="reload"
@@ -67,14 +68,18 @@
             label="Forma de pago semanal *"
             :disable="busy"
           />
-          <FilterSelect
-            v-model="disbursement"
-            :options="disbursementOptions"
-            emit-value
-            map-options
+          <q-input
+            :model-value="
+              repayment === 'cash_branch'
+                ? 'Efectivo en sucursal'
+                : repayment === 'bank_deposit'
+                  ? 'Depósito bancario'
+                  : 'Selecciona la forma de pago'
+            "
             outlined
-            label="Forma de desembolso *"
-            :disable="busy"
+            readonly
+            label="Forma de desembolso"
+            hint="Se utiliza la misma modalidad para entregar y cobrar el crédito."
           />
         </div>
         <q-banner v-if="preview.error" class="bg-orange-1 q-mb-md">{{ preview.error }}</q-banner>
@@ -187,13 +192,24 @@ const rates = ref<CreditRate[]>([]),
   amounts = ref<string[]>([]);
 const firstDueOn = ref(''),
   repayment = ref<PaymentMethod | null>(null),
-  disbursement = ref<PaymentMethod | null>(null),
   notes = ref('');
 const loading = ref(true),
   busy = ref(false),
   error = ref(''),
   baseline = ref('');
 const members = computed(() => props.loan.request_snapshot?.members ?? []);
+const requestedDate = computed(() => {
+  if (!props.loan.requested_at) return 'No registrada';
+  const date = new Date(props.loan.requested_at);
+  return Number.isNaN(date.getTime())
+    ? 'No registrada'
+    : new Intl.DateTimeFormat('es-MX', {
+        timeZone: 'America/Cancun',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).format(date);
+});
 const rate = computed(() => rates.value.find((row) => row.id === rateId.value));
 const canDecide = computed(
   () =>
@@ -205,14 +221,6 @@ const canDecide = computed(
 const repaymentOptions = [
   { value: 'cash_branch', label: 'Efectivo en sucursal' },
   { value: 'bank_deposit', label: 'Depósito bancario' },
-  { value: 'bank_transfer', label: 'Transferencia bancaria' },
-];
-const disbursementOptions = [
-  { value: 'cash_branch', label: 'Efectivo en sucursal' },
-  { value: 'bank_transfer', label: 'Transferencia bancaria' },
-  ...(props.loan.disbursement_method === 'bank_deposit'
-    ? [{ value: 'bank_deposit', label: 'Depósito bancario (anterior)' }]
-    : []),
 ];
 const eventLabels = {
   propose: 'Condiciones anteriores',
@@ -220,17 +228,10 @@ const eventLabels = {
   return: 'Correcciones solicitadas',
 };
 const state = () =>
-  JSON.stringify([
-    rateId.value,
-    amounts.value,
-    firstDueOn.value,
-    repayment.value,
-    disbursement.value,
-    notes.value,
-  ]);
+  JSON.stringify([rateId.value, amounts.value, firstDueOn.value, repayment.value, notes.value]);
 const dirty = computed(() => !!baseline.value && state() !== baseline.value);
 const preview = computed<{ terms: AuthorizationTerms | null; error: string }>(() => {
-  if (!rate.value || !repayment.value || !disbursement.value)
+  if (!rate.value || !repayment.value)
     return { terms: null, error: 'Selecciona la tasa y las formas de pago y desembolso.' };
   try {
     const rows = members.value.map((member, index) => {
@@ -260,7 +261,7 @@ const preview = computed<{ terms: AuthorizationTerms | null; error: string }>(()
         rate: { id: rate.value.id, name: rate.value.name, factor: rate.value.rate_factor },
         members: rows,
         totals: sumEstimates(rows.map((row) => row.estimate)),
-        disbursement_method: disbursement.value,
+        disbursement_method: repayment.value,
         repayment_method: repayment.value,
         proposed_by_name: '',
         proposed_at: '',
@@ -319,11 +320,12 @@ async function load() {
         previousRate && rates.value.some((row) => row.id === previousRate.id)
           ? previousRate.id
           : '';
-      repayment.value = previous?.repayment_method ?? null;
-      disbursement.value =
-        previous?.disbursement_method === 'bank_deposit'
-          ? 'bank_transfer'
-          : (previous?.disbursement_method ?? null);
+      const previousMethod = previous?.repayment_method ?? previous?.disbursement_method;
+      repayment.value = previousMethod
+        ? previousMethod === 'cash_branch'
+          ? 'cash_branch'
+          : 'bank_deposit'
+        : null;
     }
     notes.value = '';
     firstDueOn.value = props.loan.approved_snapshot?.first_due_on ?? '';
@@ -371,7 +373,7 @@ async function submit(decision: 'approve' | 'return') {
             rate_id: rate.value!.id,
             rate_signature: rate.value!.terms_hash,
             repayment_method: repayment.value!,
-            disbursement_method: disbursement.value!,
+            disbursement_method: repayment.value!,
             participants: members.value.map((member, index) => ({
               client_id: member.client_id,
               amount_approved: amounts.value[index]!,

@@ -56,6 +56,7 @@ export const administrationService = {
   },
 };
 export const permissionLabels: Record<string, string> = {
+  'documents.print': 'Generar e imprimir contratos y documentos de créditos de la sucursal',
   'credit.followup': 'Consultar y agregar observaciones de cobranza',
   'credit.portfolio.manage': 'Reclasificar cartera (solo Gerente General y Super Admin)',
   'cash.view': 'Consultar mis cortes de caja',

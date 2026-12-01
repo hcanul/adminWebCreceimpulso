@@ -62,12 +62,31 @@ final class CollectCreditAction
                 $today = now('America/Cancun')->toDateString();
                 $allocations = [];
                 $total = 0;
+                $quotaTotal = 0;
                 foreach ($v['contributions'] as $contribution) {
                     if (! in_array($contribution['client_id'], $members, true) || ! in_array($contribution['payer_client_id'], $members, true)) {
                         $this->invalid('contributions', 'Quien aporta y quien recibe la aplicación deben pertenecer a este crédito.');
                     }
                     $left = Money::scaled($contribution['amount']);
-                    if ($left <= 0) {
+                    $explicit = $v['separate_late_fees'] ?? false;
+                    $explicitFee = $explicit ? Money::scaled($contribution['late_fee_amount']) : 0;
+                    if ($explicit) {
+                        $quotaTotal += $left;
+                        $total += $explicitFee;
+                        $remainingFee = $explicitFee;
+                        foreach ($fees['charges'] as &$fee) {
+                            if ($fee['client_id'] !== $contribution['client_id']) continue;
+                            $take = min($remainingFee, Money::scaled($fee['balance']));
+                            if ($take <= 0) continue;
+                            $feeAllocations[] = ['id' => (string) Str::uuid(), 'credit_payment_id' => $v['id'],
+                                'weekly_late_fee_id' => $fee['id'], 'payer_client_id' => $contribution['payer_client_id'], 'amount' => Money::money($take)];
+                            $fee['balance'] = Money::money(Money::scaled($fee['balance']) - $take);
+                            $remainingFee -= $take;
+                        }
+                        unset($fee);
+                        if ($remainingFee > 0) $this->invalid('member_payments', 'La mora cobrada supera la mora pendiente de la clienta. Actualiza el saldo.');
+                    }
+                    if ($left <= 0 && (! $explicit || $explicitFee <= 0)) {
                         $this->invalid('contributions', 'Cada aportación debe ser mayor que cero.');
                     }
                     $total += $left;
@@ -75,6 +94,7 @@ final class CollectCreditAction
                         if ($left === 0) {
                             break;
                         }
+                        if ($stage === 'fees' && $explicit) continue;
                         if ($stage === 'fees') {
                             foreach ($fees['charges'] as &$fee) {
                                 if ($fee['client_id'] !== $contribution['client_id']) {
@@ -125,7 +145,7 @@ final class CollectCreditAction
                     'id' => $v['id'], 'loan_application_id' => $loan->id, 'branch_id' => $loan->branch_id,
                     'actor_id' => $actor->id, 'actor_name' => $actor->name, 'received_on' => now('America/Cancun')->toDateString(),
                     'number' => (int) DB::table('credit_payments')->where('loan_application_id', $loan->id)->max('number') + 1,
-                    'method' => $v['method'], 'amount' => $v['amount'], 'bank_name' => $v['bank_name'], 'bank_reference' => $v['bank_reference'],
+                    'method' => $v['method'], 'amount' => $v['amount'], 'cash_cut_amount' => ($v['separate_late_fees'] ?? false) ? Money::money($quotaTotal) : null, 'bank_name' => $v['bank_name'], 'bank_reference' => $v['bank_reference'],
                     'deposited_on' => $v['deposited_on'], 'deposit_key' => $depositKey, 'notes' => $v['notes'], 'request_hash' => $data->fingerprint(), 'created_at' => now(),
                 ]);
                 if ($depositKey) {

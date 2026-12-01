@@ -115,6 +115,7 @@
                 >
                 <td class="amount">
                   {{ money(payment.amount) }}<br /><small
+                    v-if="Number(payment.late_fee_amount ?? 0) > 0"
                     >Cuotas: {{ money(payment.installment_amount ?? payment.amount) }} · Mora:
                     {{ money(payment.late_fee_amount ?? '0.00') }}</small
                   >
