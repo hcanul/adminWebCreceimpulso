@@ -12,10 +12,12 @@ const path=require('node:path');
     const id='11111111-1111-4111-8111-111111111111';
     const receipt={id,folio:'REC-CRE-S001-000001-0001',credit_folio:'CRE-S001-000001',amount:'2400.00',installment_amount:'2320.00',late_fee_amount:'80.00',received_on:'2026-11-18',method:'bank_deposit',status:'registered',reversed_on:null,reversal:null,balance_version:'a'.repeat(64),actor_name:'Caja DEMO',bank_name:'Banco DEMO',bank_reference:'DEP-20261118-1234',deposited_on:'2026-11-18',verification_url:`https://example.test/comprobantes/${id}/verificar?signature=${'a'.repeat(64)}`,allocations:[{payer:'María López DEMO',beneficiary:'María López DEMO',number:1,due_on:'2026-11-17',amount:'800.00'},{payer:'Ana Pérez DEMO',beneficiary:'María López DEMO',number:1,due_on:'2026-11-17',kind:'late_fee',charged_on:'2026-11-18',amount:'80.00'},{payer:'Ana Pérez DEMO',beneficiary:'Ana Pérez DEMO',number:1,due_on:'2026-11-17',amount:'800.00'},{payer:'Rosa Gómez DEMO',beneficiary:'Rosa Gómez DEMO',number:1,due_on:'2026-11-17',amount:'720.00'}]};
     await page.route('**/api/**',async route=>{
-      assert.equal(route.request().method(),'GET');
       const u=new URL(route.request().url());
+      if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}});
+      if(u.pathname.endsWith('/session/activity')||u.pathname.endsWith('/onboarding/admin-web/start'))return route.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({show:false})});
+      assert.equal(route.request().method(),'GET');
       const body=u.pathname.endsWith('/me')?{id:'user',is_active:true,name:'Caja DEMO',roles:[{name:'Caja'}],permissions:['credit.view','credit.collect']}:receipt;
-      await route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
+      await route.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(body)});
     });
     await page.goto(`${process.env.CRECE_UI_URL||'http://127.0.0.1:18915'}/#/comprobantes/${id}`);
     const print=page.getByRole('button',{name:'Imprimir comprobante',exact:true});
@@ -31,8 +33,8 @@ const path=require('node:path');
       const p=await browser.newPage();await p.goto(process.env.CRECE_UI_URL||'http://127.0.0.1:18915');await p.setContent(await frame().content());await p.locator('img').evaluateAll(async images=>Promise.all(images.map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))));assert.ok(await p.locator('img').evaluateAll(images=>images.every(i=>i.naturalWidth>0)));await p.pdf({path:path.join(output,name+'.pdf'),preferCSSPageSize:true,printBackground:true});await p.close();
     }
     await pdf('carta-dos-copias-demo');
-    await frame().evaluate(()=>{window.print=()=>{window.__printCalls=(window.__printCalls||0)+1;};});
-    await print.click();assert.equal(await frame().evaluate(()=>window.__printCalls),1);
+    const printTab=page.waitForEvent('popup');await print.click();const printable=await printTab;
+    await printable.locator('.copy').first().waitFor();assert.equal(await printable.locator('.copy').count(),2);assert.equal(await printable.evaluate(()=>window.opener),null);await printable.close();
     const format=page.getByLabel('Formato del comprobante',{exact:true});
     async function choose(label,term){await format.click();await format.fill(term);await page.getByRole('option',{name:label,exact:true}).click();await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent.includes('Imprimir comprobante')&&!b.disabled));}
     await choose('Ticket · 80 mm','80');assert.equal(await frame().locator('.copy').count(),1);await pdf('ticket-80mm-demo');

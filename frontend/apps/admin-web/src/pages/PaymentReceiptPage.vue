@@ -189,6 +189,7 @@ import { useRoute } from 'vue-router';
 import QRCode from 'qrcode';
 import { receiptsService, type PaymentReceipt } from '../services/receipts.service';
 import { administrationError } from '../services/administration.service';
+import { printDocumentFrame } from '../services/document-print.service';
 import { money } from '../domain/credit-calculation';
 const id = String((useRoute().params as { id: string }).id);
 const receipt = ref<PaymentReceipt | null>(null),
@@ -322,7 +323,7 @@ function validatePrint() {
   } else printError.value = '';
   printReady.value = true;
 }
-function printReceipt() {
+async function printReceipt() {
   if (
     !printReady.value ||
     printError.value ||
@@ -332,8 +333,11 @@ function printReceipt() {
     error.value
   )
     return;
-  printFrame.value?.contentWindow?.focus();
-  printFrame.value?.contentWindow?.print();
+  try {
+    await printDocumentFrame(printFrame.value);
+  } catch (e) {
+    await alerts.error(e instanceof Error ? e.message : 'No se pudo abrir la impresión.');
+  }
 }
 onMounted(async () => {
   loading.value = true;

@@ -162,6 +162,11 @@ import { useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useDocumentsStore } from '../stores/documents.store';
 import { documentsService } from '../services/documents.service';
+import {
+  openDocumentPrintWindow,
+  renderDocumentPrintWindow,
+  printDocumentFrame,
+} from '../services/document-print.service';
 import { administrationError } from '../services/administration.service';
 import { alerts } from '../services/alerts.service';
 import { useAuthStore } from '../stores/auth.store';
@@ -267,25 +272,44 @@ async function download(fileId: string) {
   });
 }
 async function print() {
-  if (printPrepared.value) {
-    frame.value?.contentWindow?.print();
+  if (busy.value || !preview.value || !frameReady.value || !previewId.value) return;
+  const embedded = /Electron\//.test(navigator.userAgent);
+  let target: Window | null;
+  try {
+    target = embedded ? null : openDocumentPrintWindow();
+  } catch (e) {
+    await alerts.error(e instanceof Error ? e.message : 'No se pudo abrir la impresión.');
     return;
   }
   await run(async () => {
-    const result = await documentsService.print(previewId.value);
-    if (disposed || !preview.value) return;
-    if (html.value === result.html) {
-      printPrepared.value = true;
-      frame.value?.contentWindow?.print();
-      return;
+    try {
+      if (!printPrepared.value) {
+        const result = await documentsService.print(previewId.value);
+        if (disposed || !preview.value) {
+          target?.close();
+          return;
+        }
+        // Keep this prepared copy in memory: reprinting must not request or rotate credentials again.
+        printPrepared.value = true;
+        if (html.value !== result.html) {
+          frameReady.value = false;
+          html.value = result.html;
+        }
+      }
+      if (target) await renderDocumentPrintWindow(target, html.value);
+      else if (frameReady.value) await printDocumentFrame(frame.value);
+    } catch (e) {
+      target?.close();
+      throw e;
     }
-    frameReady.value = false;
-    printPrepared.value = true;
-    html.value = result.html;
   });
 }
 watch(frameReady, (ready) => {
-  if (ready && printPrepared.value && preview.value) frame.value?.contentWindow?.print();
+  if (ready && printPrepared.value && preview.value && /Electron\//.test(navigator.userAgent)) {
+    void printDocumentFrame(frame.value).catch((e) =>
+      alerts.error(e instanceof Error ? e.message : 'No se pudo imprimir.'),
+    );
+  }
 });
 watch(preview, (open) => {
   if (!open) {

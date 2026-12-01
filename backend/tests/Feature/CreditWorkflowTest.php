@@ -567,6 +567,7 @@ final class CreditWorkflowTest extends TestCase
     {
         $f = $this->fixture();
         ClientApplication::where('team_id', $f['team']->id)->update(['status' => 'borrador', 'submitted_at' => null]);
+        Client::whereIn('id', array_map(fn ($client) => $client->id, $f['clients']))->update(['status' => 'prospecto']);
         $input = collect($f['payload'])->only(['id', 'team_id', 'participants'])->all();
         $loan = $this->postJson('/api/credit/applications', $input)->assertCreated()->json();
         $base = '/api/credit/applications/'.$loan['id'];
@@ -683,6 +684,7 @@ final class CreditWorkflowTest extends TestCase
         $this->postJson($f['base'].'/disbursement', $delivery)->assertOk();
         $this->assertDatabaseCount('credit_disbursements', 1);
         $this->assertDatabaseCount('loan_installments', 48);
+        foreach ($f['clients'] as $client) $this->assertSame('activo', $client->fresh()->status);
         $this->assertDatabaseHas('credit_disbursements', ['method' => 'bank_transfer', 'net_delivered' => '19800.00']);
         $snapshot = json_decode(DB::table('credit_disbursements')->value('snapshot'), true);
         $this->assertTrue($snapshot['signed_documents_confirmed']);

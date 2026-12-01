@@ -116,6 +116,8 @@
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { printDocumentFrame } from '../services/document-print.service';
+import { alerts } from '../services/alerts.service';
 import FilterSelect from '../components/FilterSelect.vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth.store';
@@ -248,8 +250,13 @@ async function prepare() {
     if (attempt === generation) loading.value = false;
   }
 }
-function printReport() {
-  if (html.value && ready.value && !loading.value) frame.value?.contentWindow?.print();
+async function printReport() {
+  if (!html.value || !ready.value || loading.value) return;
+  try {
+    await printDocumentFrame(frame.value);
+  } catch (e) {
+    await alerts.error(e instanceof Error ? e.message : 'No se pudo abrir la impresión.');
+  }
 }
 onMounted(async () => {
   if (typeof route.query.credit === 'string') {

@@ -9,10 +9,10 @@ use Illuminate\Support\Str;
 
 final class ClientAccess
 {
-    public function clients(User $actor)
+    public function clients(User $actor, bool $includeProspects = false)
     {
         abort_unless($actor->is_active && ! $actor->deleted_at && $actor->hasAnyRole(['Super Admin', 'Gerente General', 'Gerente']), 403);
-        $query = Client::query()->whereIn('status', ['activo', 'moroso'])->whereHas('branch', fn ($q) => $q->where('is_active', true));
+        $query = Client::query()->whereIn('status', $includeProspects ? ['prospecto', 'activo', 'moroso'] : ['activo', 'moroso'])->whereHas('branch', fn ($q) => $q->where('is_active', true));
         if (! $actor->hasAnyRole(['Super Admin', 'Gerente General'])) {
             $query->where('branch_id', $actor->branch_id ?? '');
         }

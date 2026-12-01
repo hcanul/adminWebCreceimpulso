@@ -4,6 +4,7 @@ namespace App\Domains\Credit\Actions;
 
 use App\Domains\Credit\DTOs\DisburseCreditData;
 use App\Domains\Credit\Services\CreditAccess;
+use App\Domains\Credit\Services\ActivateBorrowers;
 use App\Domains\Credit\Services\CreditAuthorization;
 use App\Domains\Credit\Services\CreditDisbursement;
 use App\Models\LoanApplication;
@@ -73,6 +74,7 @@ final class DisburseCreditAction
                 }
                 $loan->status = 'entregado';
                 $loan->save();
+                app(ActivateBorrowers::class)->execute($actor, $loan);
 
                 return $loan;
             }, 3);

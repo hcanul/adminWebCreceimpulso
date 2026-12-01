@@ -18,8 +18,8 @@ await route.fulfill({status:200,contentType:'application/json',body:JSON.stringi
 const base=process.env.CRECE_UI_URL||'http://localhost:9012';
 await page.goto(base+'/#/documentos/file/'+id);await page.getByRole('button',{name:'Generar Expediente del cliente',exact:true}).click();
 await page.frameLocator('iframe').getByRole('heading',{name:'Expediente del cliente',exact:true}).waitFor();
-await page.frameLocator('iframe').locator('body').evaluate(()=>{window.print=()=>{window.wasPrinted=true;};});
-await page.getByRole('button',{name:'Imprimir o guardar PDF',exact:true}).click();assert.equal(await page.frameLocator('iframe').locator('body').evaluate(()=>window.wasPrinted),true);
+const printTab=page.waitForEvent('popup');
+await page.getByRole('button',{name:'Imprimir o guardar PDF',exact:true}).click();const printable=await printTab;await printable.getByRole('heading',{name:'Expediente del cliente',exact:true}).waitFor();assert.equal(await printable.evaluate(()=>window.opener),null);await printable.close();
 await page.getByRole('button',{name:'Cerrar',exact:true}).click();
 await page.locator('input[type=file]').setInputFiles('/tmp/crece-dossier.pdf');await page.getByRole('button',{name:'Adjuntar firmado',exact:true}).click();await page.getByRole('button',{name:'Sí, continuar',exact:true}).click();
 await page.getByRole('button',{name:'Descargar firmado',exact:true}).waitFor();await page.reload();await page.getByRole('button',{name:'Descargar firmado',exact:true}).waitFor();

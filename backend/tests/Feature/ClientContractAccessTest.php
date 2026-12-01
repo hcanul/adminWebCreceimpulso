@@ -63,6 +63,52 @@ final class ClientContractAccessTest extends TestCase
         $this->postJson('/api/documents/versions/'.$id.'/print')->assertNotFound();
     }
 
+    public function test_contract_can_be_printed_before_delivery_for_a_new_prospect_without_activating_them(): void
+    {
+        [$staff, $client, $id] = $this->fixture();
+        $client->update(['status' => 'prospecto']);
+        $html = $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk()->json('html');
+        preg_match('/Ci[a-f0-9]{20}/', $html, $match);
+        $this->assertNotEmpty($match);
+        $this->assertSame('prospecto', $client->fresh()->status);
+        $this->assertDatabaseCount('client_accounts', 1);
+        // Ordinary activation/recovery must still exclude prospects.
+        $this->assertFalse(app(\App\Domains\ClientAccess\Services\ClientAccess::class)->clients($staff)->whereKey($client->id)->exists());
+        $this->assertDatabaseHas('access_audits', ['subject_id' => $client->id, 'action' => 'contract_temporary_password_issued']);
+        app('auth')->forgetGuards();
+        $this->postJson('/api/client/login', ['identifier' => $client->folio, 'password' => $match[0]])->assertUnprocessable();
+    }
+
+    public function test_print_repairs_prospect_status_on_existing_delivered_credit_once_and_preserves_credentials(): void
+    {
+        [$staff, $client, $id] = $this->fixture();
+        $client->update(['status' => 'prospecto']);
+        $version = $client->fresh()->version;
+        $loanId = DB::table('document_versions')->where('id', $id)->value('source_id');
+        LoanApplication::findOrFail($loanId)->update(['status' => 'entregado']);
+        $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk();
+        $account = ClientAccount::where('client_id', $client->id)->firstOrFail();
+        $passwordHash = $account->password;
+        $this->assertSame('activo', $client->fresh()->status);
+        $this->assertSame($version + 1, $client->fresh()->version);
+        $this->assertDatabaseHas('access_audits', ['subject_id' => $client->id, 'action' => 'client_activated']);
+        $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk();
+        $this->assertSame($passwordHash, $account->fresh()->password);
+        $this->assertSame(1, DB::table('access_audits')->where('action', 'client_activated')->count());
+        $this->assertDatabaseCount('client_accounts', 1);
+    }
+
+    public function test_archived_borrower_is_not_reactivated_by_printing_a_contract(): void
+    {
+        [$staff, $client, $id] = $this->fixture();
+        $client->update(['status' => 'baja']);
+        $loanId = DB::table('document_versions')->where('id', $id)->value('source_id');
+        LoanApplication::findOrFail($loanId)->update(['status' => 'entregado']);
+        $this->postJson('/api/documents/versions/'.$id.'/print')->assertNotFound();
+        $this->assertSame('baja', $client->fresh()->status);
+        $this->assertDatabaseCount('client_accounts', 0);
+    }
+
     public function test_temporary_access_is_restricted_until_password_change_and_revokes_sessions(): void
     {
         [$u,$c,$id] = $this->fixture();
