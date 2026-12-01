@@ -1,9 +1,20 @@
 <template>
   <q-page class="profiles q-pa-md">
+    <q-btn
+      v-if="route.query.desde === 'sucursales'"
+      flat
+      no-caps
+      icon="arrow_back"
+      label="Volver a Sucursales"
+      to="/administracion/sucursales"
+    />
     <h1>Datos documentales por sucursal</h1>
+    <p v-if="scope !== 'general'" class="text-primary text-weight-bold">
+      {{ options.find((option) => option.value === scope)?.label }}
+    </p>
     <p>
-      Configura un domicilio general o datos propios por sucursal. Puedes completar los campos al
-      iniciar operaciones.
+      Completa los teléfonos y las cuentas del control de pagos, además del domicilio y los
+      firmantes de contrato y pagaré. Puedes usar datos generales o propios de cada sucursal.
     </p>
     <FilterSelect
       v-model="scope"
@@ -151,6 +162,7 @@
 </template>
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import { useRoute } from 'vue-router';
 import FilterSelect from '../components/FilterSelect.vue';
 import { useDocumentProfilesStore } from '../stores/document-profiles.store';
 import {
@@ -161,7 +173,8 @@ import {
 import { administrationError } from '../services/administration.service';
 import { alerts } from '../services/alerts.service';
 const store = useDocumentProfilesStore();
-const scope = ref('general'),
+const route = useRoute();
+const scope = ref(typeof route.query.sucursal === 'string' ? route.query.sucursal : 'general'),
   busy = ref(false),
   error = ref('');
 const draft = ref<DocumentProfile | null>(null);

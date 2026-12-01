@@ -866,11 +866,11 @@ final class CreditWorkflowTest extends TestCase
         $this->getJson('/api/cash/central?from='.$date.'&to='.$date)->assertOk()->assertJsonPath('summary.cash_gross', '0.00');
     }
 
-    public function test_simple_payment_rejects_excess_mora_or_wrong_total_without_partial_writes(): void
+    public function test_simple_payment_rejects_negative_mora_or_wrong_total_without_partial_writes(): void
     {
         $f = $this->separateFeeFixture();
         $bad = $f['input'];
-        $bad['member_payments'][0]['late_fee_amount'] = '1000.00';
+        $bad['member_payments'][0]['late_fee_amount'] = '-1.00';
         $bad['amount'] = '1500.00';
         $this->postJson($f['base'].'/payments', $bad)->assertUnprocessable();
         $bad = $f['input'];
@@ -882,6 +882,35 @@ final class CreditWorkflowTest extends TestCase
         $this->assertDatabaseCount('credit_payments', 0);
         $this->assertDatabaseCount('late_fee_payment_allocations', 0);
         $this->assertDatabaseCount('app_messages', 0);
+    }
+
+    public function test_manual_mora_can_exceed_calculation_preserves_receipt_cut_client_and_reversal(): void
+    {
+        $f = $this->separateFeeFixture();
+        $input = $f['input'];
+        $input['member_payments'][0]['late_fee_amount'] = '1000.00';
+        $input['amount'] = '1500.00';
+        $this->postJson($f['base'].'/payments', $input)->assertOk()->assertJsonPath('members.0.late_fee_paid', '1000.00');
+        $this->postJson($f['base'].'/payments', $input)->assertOk();
+        $this->assertDatabaseCount('manual_late_fee_collections', 1);
+        $this->getJson('/api/credit/receipts/'.$input['id'])->assertOk()->assertJsonPath('amount', '1500.00')->assertJsonPath('late_fee_amount', '1000.00')->assertJsonPath('installment_amount', '500.00');
+        $date = now('America/Cancun')->toDateString();
+        $this->getJson('/api/cash/preview?branch_id='.$f['branch']->id.'&business_date='.$date)->assertOk()->assertJsonPath('cash_total', '500.00');
+        Sanctum::actingAs($f['manager']);
+        $version = $this->getJson('/api/credit/receipts/'.$input['id'])->json('balance_version');
+        $this->postJson('/api/credit/receipts/'.$input['id'].'/reverse', ['id' => (string) Str::uuid(), 'balance_version' => $version, 'reason' => 'Reverso de mora capturada manualmente.', 'confirmed' => true])->assertOk();
+        $this->getJson($f['base'].'/payments')->assertOk()->assertJsonPath('members.0.late_fee_paid', '0.00');
+        $this->assertDatabaseCount('manual_late_fee_collections', 1);
+    }
+
+    public function test_manual_mora_can_be_collected_when_calculated_mora_is_zero(): void
+    {
+        $f = $this->collectionFixture('cash_branch');
+        $state = $this->getJson($f['base'].'/payments')->json();
+        $input = ['id' => (string) Str::uuid(), 'balance_version' => $state['balance_version'], 'amount' => '120.00', 'method' => 'cash_branch',
+            'member_payments' => [['client_id' => $f['clients'][0]->id, 'amount' => '0.00', 'late_fee_amount' => '120.00']]];
+        $this->postJson($f['base'].'/payments', $input)->assertOk()->assertJsonPath('members.0.late_fee_paid', '120.00')->assertJsonPath('members.0.late_fee_balance', '0.00');
+        $this->getJson('/api/credit/receipts/'.$input['id'])->assertOk()->assertJsonPath('late_fee_amount', '120.00')->assertJsonPath('installment_amount', '0.00');
     }
 
     private function authorizationFixture(): array

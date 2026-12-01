@@ -36,15 +36,18 @@ final class LateFeeLedger
     /** Must be called under the same loan lock as collection/reversal/guarantee mutations. */
     public function state(LoanApplication $loan, Collection $rows, bool $persist = false): array
     {
+        $manualPaid = DB::table('manual_late_fee_collections as a')->join('credit_payments as p', 'p.id', '=', 'a.credit_payment_id')
+            ->where('p.loan_application_id', $loan->id)->whereNotExists(fn ($q) => $q->selectRaw('1')->from('credit_payment_reversals as r')->whereColumn('r.credit_payment_id', 'p.id'))
+            ->get(['a.client_id', 'a.amount'])->groupBy('client_id')->map(fn ($parts) => Money::money($parts->sum(fn ($part) => Money::scaled((string) $part->amount))));
         if (! $this->enabled($loan)) {
-            return ['enabled' => false, 'total' => '0.00', 'paid' => '0.00', 'balance' => '0.00', 'charges' => []];
+            return ['manual_paid' => $manualPaid->all(), 'enabled' => false, 'total' => '0.00', 'paid' => '0.00', 'balance' => '0.00', 'charges' => []];
         }
         $saved = DB::table('weekly_late_fees')->where('loan_application_id', $loan->id)->get()->keyBy(fn ($row) => $row->loan_installment_id.':'.$row->charged_on);
         $paid = DB::table('late_fee_payment_allocations as a')->join('credit_payments as p', 'p.id', '=', 'a.credit_payment_id')
             ->where('p.loan_application_id', $loan->id)->whereNotExists(fn ($q) => $q->selectRaw('1')->from('credit_payment_reversals as r')->whereColumn('r.credit_payment_id', 'p.id'))
             ->get(['a.weekly_late_fee_id', 'a.amount'])->groupBy('weekly_late_fee_id');
 
-        return $this->calculate($loan, $rows, $saved, $paid, null, $persist);
+        return $this->calculate($loan, $rows, $saved, $paid, null, $persist) + ['manual_paid' => $manualPaid->all()];
     }
 
     /** Read-only, bounded batch. Caller supplies only loans authorized for the current user. */
@@ -107,6 +110,8 @@ final class LateFeeLedger
         return DB::table('late_fee_payment_allocations as a')->join('weekly_late_fees as f', 'f.id', '=', 'a.weekly_late_fee_id')
             ->join('loan_installments as i', 'i.id', '=', 'f.loan_installment_id')->whereIn('a.credit_payment_id', $paymentIds)
             ->orderBy('f.charged_on')->orderBy('a.id')->get(['a.credit_payment_id', 'a.payer_client_id', 'a.amount', 'f.client_id', 'f.charged_on', 'i.number', 'i.due_on'])
+            ->concat(DB::table('manual_late_fee_collections as a')->join('credit_payments as p', 'p.id', '=', 'a.credit_payment_id')->join('loan_installments as i', 'i.id', '=', 'a.loan_installment_id')->whereIn('a.credit_payment_id', $paymentIds)
+                ->get(['a.credit_payment_id', 'a.payer_client_id', 'a.amount', 'a.client_id', 'p.received_on as charged_on', 'i.number', 'i.due_on']))
             ->map(function ($row) {
                 $row->kind = 'late_fee';
                 $row->amount = Money::money(Money::scaled((string) $row->amount));
@@ -122,7 +127,7 @@ final class LateFeeLedger
             $member['installment_balance'] = $member['balance'];
             $member['installment_due'] = $member['due'];
             $member['late_fee_balance'] = Money::money($fee);
-            $member['late_fee_paid'] = Money::money(collect($state['charges'])->where('client_id', $member['client_id'])->sum(fn ($row) => Money::scaled($row['paid'])));
+            $member['late_fee_paid'] = Money::money(collect($state['charges'])->where('client_id', $member['client_id'])->sum(fn ($row) => Money::scaled($row['paid'])) + Money::scaled($state['manual_paid'][$member['client_id']] ?? '0.00'));
             if ($fee > 0) {
                 $oldest = collect($state['charges'])->where('client_id', $member['client_id'])->filter(fn ($r) => Money::scaled($r['balance']) > 0)->min('charged_on');
                 $days = (int) CarbonImmutable::parse($oldest, 'America/Cancun')->diffInDays(now('America/Cancun')->startOfDay()) + 1;

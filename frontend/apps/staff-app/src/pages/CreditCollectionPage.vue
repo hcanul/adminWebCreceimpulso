@@ -126,8 +126,9 @@
               </div>
               <h3 class="text-subtitle1 text-weight-bold">Cobro por integrante</h3>
               <p>
-                Modifica la cuota o la mora que se está cobrando. Usa cero si no hay abono. La mora
-                no cobrada queda pendiente y se controla por clienta fuera del corte ordinario.
+                Modifica la cuota o la mora que se está cobrando. La mora calculada es una
+                sugerencia: puedes cobrar un importe mayor o menor. Usa cero si no hay abono. La
+                mora no cobrada queda pendiente y se controla por clienta fuera del corte ordinario.
               </p>
               <div v-for="row in contributions" :key="row.key" class="member-payment-row">
                 <div>
@@ -411,8 +412,6 @@ async function submit() {
       const member = memberBalance(row.client_id);
       if (!member || cents(row.amount) > cents(member.installment_balance ?? member.balance))
         throw Error('El importe supera el saldo de cuotas de una integrante.');
-      if (cents(row.late_fee_amount) > cents(member.late_fee_balance ?? '0.00'))
-        throw Error('La mora a cobrar supera la mora pendiente de una integrante.');
     }
     busy.value = true;
     if (

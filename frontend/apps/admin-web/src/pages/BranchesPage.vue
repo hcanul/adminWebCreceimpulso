@@ -62,8 +62,12 @@
               flat
               no-caps
               color="primary"
-              label="Datos de contrato y pagaré"
-              to="/administracion/datos-documentales" /></q-card-section
+              icon="description"
+              label="Teléfonos, cuentas y documentos"
+              :to="{
+                path: '/administracion/datos-documentales',
+                query: { sucursal: b.id, desde: 'sucursales' },
+              }" /></q-card-section
         ></q-card>
       </div>
       <div class="row justify-between items-center q-mt-lg">

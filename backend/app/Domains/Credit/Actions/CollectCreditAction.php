@@ -59,6 +59,7 @@ final class CollectCreditAction
                 $ledger = app(LateFeeLedger::class);
                 $fees = $ledger->state($loan, $rows, true);
                 $feeAllocations = [];
+                $manualFees = [];
                 $today = now('America/Cancun')->toDateString();
                 $allocations = [];
                 $total = 0;
@@ -84,7 +85,14 @@ final class CollectCreditAction
                             $remainingFee -= $take;
                         }
                         unset($fee);
-                        if ($remainingFee > 0) $this->invalid('member_payments', 'La mora cobrada supera la mora pendiente de la clienta. Actualiza el saldo.');
+                        if ($remainingFee > 0) {
+                            // Cashier-entered excess is received mora, not a change to the weekly assessment.
+                            $installment = $rows->firstWhere('client_id', $contribution['client_id']);
+                            abort_unless($installment, 409, 'No se encontró el calendario de la integrante.');
+                            $manualFees[] = ['id' => (string) Str::uuid(), 'credit_payment_id' => $v['id'],
+                                'loan_installment_id' => $installment->id, 'client_id' => $contribution['client_id'],
+                                'payer_client_id' => $contribution['payer_client_id'], 'amount' => Money::money($remainingFee), 'created_at' => now()];
+                        }
                     }
                     if ($left <= 0 && (! $explicit || $explicitFee <= 0)) {
                         $this->invalid('contributions', 'Cada aportación debe ser mayor que cero.');
@@ -157,6 +165,7 @@ final class CollectCreditAction
                 if ($feeAllocations) {
                     DB::table('late_fee_payment_allocations')->insert($feeAllocations);
                 }
+                if ($manualFees) DB::table('manual_late_fee_collections')->insert($manualFees);
                 foreach ($rows as $row) {
                     DB::table('loan_installments')->where('id', $row->id)->update(['amount_paid' => $row->amount_paid]);
                 }
