@@ -86,6 +86,42 @@
             más antigua. La mora se identifica por separado en el comprobante y en el control de
             cada clienta, sin incorporarse al corte ordinario.</q-banner
           >
+          <section class="q-mb-lg" aria-label="Configuración de impresión del cobro">
+            <FilterSelect
+              :model-value="printSettings.format"
+              :options="receiptPrintFormats"
+              emit-value
+              map-options
+              outlined
+              label="Formato del comprobante"
+              :disable="busy || !!pending"
+              @update:model-value="printSettings.setFormat"
+            />
+            <p>
+              Al confirmar el cobro se abrirá el diálogo para elegir la impresora. El formato se
+              recuerda en este dispositivo.
+            </p>
+            <q-btn
+              outline
+              no-caps
+              color="primary"
+              icon="print"
+              label="Seleccionar impresora / reimprimir último comprobante"
+              :disable="!lastReceiptId || busy || !!pending || printing"
+              @click="reprintLast"
+            />
+            <q-banner v-if="printWarning" class="bg-amber-1 q-mt-md"
+              >{{ printWarning }} El cobro ya está guardado; usa reimprimir sin registrar otro
+              cobro.</q-banner
+            >
+            <q-btn
+              v-if="lastReceiptId"
+              flat
+              no-caps
+              label="Ver comprobante guardado"
+              :to="`/comprobantes/${lastReceiptId}`"
+            />
+          </section>
           <q-form @submit="submit"
             ><fieldset :disabled="busy || !!pending" class="payment-fields">
               <div class="form-grid">
@@ -289,6 +325,11 @@
 </template>
 <script setup lang="ts">
 import { watch } from 'vue';
+import FilterSelect from '../components/FilterSelect.vue';
+import { useReceiptPrintStore } from '../stores/receipt-print.store';
+import { receiptPrintFormats } from '../services/receipt-print.service';
+import { openDocumentPrintWindow } from '../services/document-print.service';
+import { printSavedPayment } from '../services/payment-receipt-print.service';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { onBeforeRouteLeave, useRoute } from 'vue-router';
@@ -300,6 +341,39 @@ import { useCollectionsStore } from '../stores/collections.store';
 import { administrationError } from '../services/administration.service';
 import { alerts } from '../services/alerts.service';
 import { cents, decimal, money } from '../domain/credit-calculation';
+const printSettings = useReceiptPrintStore();
+const lastReceiptId = ref(''),
+  printWarning = ref(''),
+  printing = ref(false);
+let printTarget: Window | null = null;
+function reservePrintWindow() {
+  printWarning.value = '';
+  try {
+    printTarget = openDocumentPrintWindow();
+  } catch (e) {
+    printTarget = null;
+    printWarning.value = e instanceof Error ? e.message : 'No se pudo abrir la impresión.';
+  }
+}
+async function printLast() {
+  const target = printTarget;
+  printTarget = null;
+  if (!target || !lastReceiptId.value) return;
+  printing.value = true;
+  try {
+    await printSavedPayment(target, lastReceiptId.value, printSettings.format);
+  } catch (e) {
+    target.close();
+    printWarning.value = e instanceof Error ? e.message : 'No se pudo imprimir.';
+  } finally {
+    printing.value = false;
+  }
+}
+async function reprintLast() {
+  if (!lastReceiptId.value || printing.value) return;
+  reservePrintWindow();
+  await printLast();
+}
 const id = String((useRoute().params as { id: string }).id);
 const auth = useAuthStore();
 const store = useCollectionsStore(),
@@ -418,6 +492,7 @@ async function submit() {
         'Confirmar pago recibido',
         `${money(amount.value)} en ${bank.value ? 'depósito bancario' : 'efectivo'}. Las cuotas se aplicarán desde la más antigua; la mora se registrará por separado. Cuotas: ${money(quotaTotal.value)}. Mora: ${money(feeTotal.value)}, fuera del corte ordinario. Este registro no se puede editar.`,
         'Sí, registrar cobro',
+        reservePrintWindow,
       ))
     )
       return;
@@ -448,7 +523,9 @@ async function submit() {
 async function savePending() {
   if (!pending.value) return;
   try {
+    const receiptId = pending.value.id;
     await store.save(id, pending.value);
+    lastReceiptId.value = receiptId;
     pending.value = null;
     amount.value = '';
     bankReference.value = '';
@@ -457,8 +534,11 @@ async function savePending() {
     notes.value = '';
     prepareContributions();
     error.value = '';
-    await alerts.success('Cobro registrado; cuotas y mora disponibles en el comprobante');
+    await printLast();
+    await alerts.success('Cobro registrado; comprobante disponible para imprimir');
   } catch (e) {
+    printTarget?.close();
+    printTarget = null;
     error.value = administrationError(e);
     if (
       isAxiosError(e) &&
@@ -476,6 +556,7 @@ async function savePending() {
 }
 async function retry() {
   if (busy.value) return;
+  reservePrintWindow();
   busy.value = true;
   try {
     await savePending();

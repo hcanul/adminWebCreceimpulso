@@ -51,6 +51,90 @@
             :disable="busy || inherited"
           />
         </div>
+        <h2 class="q-mt-xl">Control de pagos: teléfonos y cuentas bancarias</h2>
+        <div class="fields">
+          <q-input
+            v-for="field in controlPhones"
+            :key="field.key"
+            v-model="controlView[field.key]"
+            :label="field.label"
+            outlined
+            stack-label
+            maxlength="60"
+            :disable="busy || inherited"
+          />
+        </div>
+        <p>
+          Las cuentas se imprimen únicamente cuando los pagos semanales del crédito son por depósito
+          bancario. Esta configuración también puede heredarse del perfil general.
+        </p>
+        <div
+          v-for="(account, index) in controlView.bank_accounts"
+          :key="index"
+          class="q-mt-md q-pa-md bg-grey-1"
+        >
+          <h3>Cuenta {{ index + 1 }}</h3>
+          <div class="fields">
+            <q-input
+              v-model="account.bank"
+              label="Banco"
+              outlined
+              stack-label
+              maxlength="100"
+              :disable="busy || inherited"
+            />
+            <q-input
+              v-model="account.holder"
+              label="Titular"
+              outlined
+              stack-label
+              maxlength="150"
+              :disable="busy || inherited"
+            />
+            <q-input
+              v-model="account.account"
+              label="Número de cuenta"
+              outlined
+              stack-label
+              maxlength="40"
+              :disable="busy || inherited"
+            />
+            <q-input
+              v-model="account.clabe"
+              label="CLABE (18 dígitos)"
+              outlined
+              stack-label
+              maxlength="18"
+              inputmode="numeric"
+              :disable="busy || inherited"
+            />
+          </div>
+          <q-btn
+            flat
+            no-caps
+            color="negative"
+            icon="delete"
+            :label="`Quitar cuenta ${index + 1}`"
+            :disable="busy || inherited"
+            @click="draft?.payment_control.bank_accounts.splice(index, 1)"
+          />
+        </div>
+        <q-btn
+          class="q-mt-md"
+          outline
+          no-caps
+          icon="add"
+          label="Agregar cuenta bancaria"
+          :disable="busy || inherited || controlView.bank_accounts.length >= 10"
+          @click="
+            draft?.payment_control.bank_accounts.push({
+              bank: '',
+              holder: '',
+              account: '',
+              clabe: '',
+            })
+          "
+        />
         <q-banner class="bg-grey-2 q-mt-md"
           >Los campos vacíos quedan pendientes. Guardar estos datos no autoriza el uso de un
           contrato definitivo ni modifica documentos emitidos.</q-banner
@@ -69,7 +153,11 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import FilterSelect from '../components/FilterSelect.vue';
 import { useDocumentProfilesStore } from '../stores/document-profiles.store';
-import type { DocumentProfile } from '../services/document-profiles.service';
+import {
+  emptyPaymentControl,
+  type DocumentProfile,
+  type PaymentControlSettings,
+} from '../services/document-profiles.service';
 import { administrationError } from '../services/administration.service';
 import { alerts } from '../services/alerts.service';
 const store = useDocumentProfilesStore();
@@ -83,6 +171,20 @@ const options = computed(() => [
   ...store.branches.map((b) => ({ label: b.name, value: b.id })),
 ]);
 const inherited = computed(() => scope.value !== 'general' && draft.value?.use_general);
+const controlView = computed(
+  () =>
+    (inherited.value ? store.general?.payment_control : draft.value?.payment_control) ??
+    emptyPaymentControl(),
+);
+const controlPhones: Array<{
+  key: Exclude<keyof PaymentControlSettings, 'bank_accounts'>;
+  label: string;
+}> = [
+  { key: 'complaints_phone', label: 'Teléfono de quejas y sugerencias' },
+  { key: 'advisor_phone', label: 'Teléfono del asesor' },
+  { key: 'manager_phone', label: 'Teléfono de gerencia' },
+  { key: 'regional_phone', label: 'Teléfono regional' },
+];
 const fields: { key: keyof DocumentProfile['fields']; label: string }[] = [
   { key: 'legal_address', label: 'Domicilio legal' },
   { key: 'representative_name', label: 'Nombre del representante' },
@@ -97,7 +199,12 @@ async function load() {
   try {
     await store.load(scope.value);
     if (!disposed && store.data)
-      draft.value = JSON.parse(JSON.stringify(store.data.profile)) as DocumentProfile;
+      draft.value = {
+        ...JSON.parse(JSON.stringify(store.data.profile)),
+        payment_control: JSON.parse(
+          JSON.stringify(store.data.profile.payment_control ?? emptyPaymentControl()),
+        ),
+      } as DocumentProfile;
   } catch (e) {
     if (!disposed) error.value = administrationError(e);
   } finally {
@@ -110,7 +217,12 @@ async function save() {
   try {
     await store.save(draft.value);
     if (!disposed && store.data) {
-      draft.value = JSON.parse(JSON.stringify(store.data.profile)) as DocumentProfile;
+      draft.value = {
+        ...JSON.parse(JSON.stringify(store.data.profile)),
+        payment_control: JSON.parse(
+          JSON.stringify(store.data.profile.payment_control ?? emptyPaymentControl()),
+        ),
+      } as DocumentProfile;
       await alerts.success('Configuración guardada');
     }
   } catch (e) {

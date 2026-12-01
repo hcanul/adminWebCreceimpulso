@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 final class CreditWorkflowTest extends TestCase
@@ -628,14 +629,18 @@ final class CreditWorkflowTest extends TestCase
         $f = $this->directCreditFixture();
         Sanctum::actingAs($f['commercial']);
         foreach (['0', '10000.01', '-1', '9000.001'] as $amount) {
-            $bad = $f['decision']; $bad['participants'][0]['amount_approved'] = $amount;
+            $bad = $f['decision'];
+            $bad['participants'][0]['amount_approved'] = $amount;
             $this->postJson($f['base'].'/authorization', $bad)->assertUnprocessable();
         }
-        $bad = $f['decision']; $bad['participants'][0] = $bad['participants'][1];
+        $bad = $f['decision'];
+        $bad['participants'][0] = $bad['participants'][1];
         $this->postJson($f['base'].'/authorization', $bad)->assertUnprocessable();
-        $bad = $f['decision']; $bad['participants'][0]['client_id'] = (string) Str::uuid();
+        $bad = $f['decision'];
+        $bad['participants'][0]['client_id'] = (string) Str::uuid();
         $this->postJson($f['base'].'/authorization', $bad)->assertUnprocessable();
-        $bad = $f['decision']; $bad['rate_signature'] = str_repeat('0', 64);
+        $bad = $f['decision'];
+        $bad['rate_signature'] = str_repeat('0', 64);
         $this->postJson($f['base'].'/authorization', $bad)->assertConflict();
         $f['clients'][0]->update(['status' => 'moroso']);
         $this->postJson($f['base'].'/authorization', $f['decision'])->assertUnprocessable();
@@ -656,7 +661,8 @@ final class CreditWorkflowTest extends TestCase
         $this->postJson($f['base'].'/authorization', ['version' => 0, 'decision' => 'return', 'notes' => 'Confirmar importes con el gerente.'])->assertOk()->assertJsonPath('status', 'returned');
         $this->getJson($f['base'].'/authorization')->assertOk()->assertJsonPath('history.0.proposal', null);
         $this->postJson($f['base'].'/authorization', $f['decision'])->assertConflict();
-        $decision = $f['decision']; $decision['version'] = 1;
+        $decision = $f['decision'];
+        $decision['version'] = 1;
         $this->postJson($f['base'].'/authorization', $decision)->assertOk();
         $this->assertDatabaseCount('credit_review_events', 0);
         $this->assertDatabaseCount('credit_authorization_events', 2);
@@ -670,8 +676,10 @@ final class CreditWorkflowTest extends TestCase
         Sanctum::actingAs($f['manager']);
         $document = $this->postJson('/api/documents/sources/credit/'.$f['loan']['id'], ['kind' => 'authorization'])->assertOk()->json('id');
         $html = $this->getJson('/api/documents/versions/'.$document)->assertOk()->json('html');
-        $this->assertStringContainsString('DEPÓSITO BANCARIO', $html);
-        $cashier = User::factory()->create(['branch_id' => $f['branch']->id, 'is_active' => true]); $cashier->assignRole('Caja');
+        // The authorization worksheet leaves new conditions blank; the actual approval still controls delivery.
+        $this->assertStringContainsString('data-field="authorized-rate"></span>', $html);
+        $cashier = User::factory()->create(['branch_id' => $f['branch']->id, 'is_active' => true]);
+        $cashier->assignRole('Caja');
         Sanctum::actingAs($cashier);
         $delivery = ['id' => (string) Str::uuid(), 'authorization_version' => 1, 'disbursed_on' => now('America/Cancun')->toDateString(),
             'first_due_on' => $f['decision']['first_due_on'], 'notes' => 'Entrega con firmas cotejadas.', 'confirmed' => true];
@@ -686,7 +694,9 @@ final class CreditWorkflowTest extends TestCase
         $this->assertDatabaseCount('credit_disbursements', 1);
         $this->assertSame('', DB::table('credit_disbursements')->value('notes'));
         $this->assertDatabaseCount('loan_installments', 48);
-        foreach ($f['clients'] as $client) $this->assertSame('activo', $client->fresh()->status);
+        foreach ($f['clients'] as $client) {
+            $this->assertSame('activo', $client->fresh()->status);
+        }
         $this->assertDatabaseHas('credit_disbursements', ['method' => 'bank_deposit', 'net_delivered' => '19800.00']);
         $snapshot = json_decode(DB::table('credit_disbursements')->value('snapshot'), true);
         $this->assertTrue($snapshot['signed_documents_confirmed']);
@@ -694,7 +704,8 @@ final class CreditWorkflowTest extends TestCase
         $payment = ['id' => (string) Str::uuid(), 'balance_version' => $state['balance_version'], 'amount' => '500', 'method' => 'bank_deposit', 'confirmed' => true,
             'bank_name' => 'Banco Demo', 'bank_reference' => 'ABONO-001', 'deposited_on' => now('America/Cancun')->toDateString(),
             'contributions' => [['client_id' => $f['clients'][0]->id, 'payer_client_id' => $f['clients'][0]->id, 'amount' => '500']]];
-        $cash = $payment; $cash['method'] = 'cash_branch';
+        $cash = $payment;
+        $cash['method'] = 'cash_branch';
         $this->postJson($f['base'].'/payments', $cash)->assertUnprocessable();
         $this->postJson($f['base'].'/payments', $payment)->assertOk();
         $this->assertDatabaseHas('credit_payments', ['method' => 'bank_deposit', 'amount' => '500.00']);
@@ -704,7 +715,8 @@ final class CreditWorkflowTest extends TestCase
     public function test_existing_pending_request_can_use_direct_authorization_without_rewriting_original_rate(): void
     {
         $f = $this->reviewFixture();
-        $commercial = User::factory()->create(['branch_id' => $f['branch']->id, 'is_active' => true]); $commercial->assignRole('Coordinación Comercial');
+        $commercial = User::factory()->create(['branch_id' => $f['branch']->id, 'is_active' => true]);
+        $commercial->assignRole('Coordinación Comercial');
         Sanctum::actingAs($commercial);
         $decision = ['version' => 0, 'decision' => 'approve', 'rate_id' => $f['rate']->id, 'rate_signature' => $f['rate']->terms_hash,
             'first_due_on' => now('America/Cancun')->addDays(7)->toDateString(), 'disbursement_method' => 'cash_branch', 'repayment_method' => 'cash_branch',
@@ -778,7 +790,7 @@ final class CreditWorkflowTest extends TestCase
     {
         $f = $this->deliveryFixture('cash_branch', 'cash_branch');
         $admin = User::factory()->create(['branch_id' => $f['branch']->id, 'is_active' => true]);
-        $role = \Spatie\Permission\Models\Role::create(['name' => 'Administradora de sucursal', 'guard_name' => 'web']);
+        $role = Role::create(['name' => 'Administradora de sucursal', 'guard_name' => 'web']);
         $role->givePermissionTo(['credit.view', 'documents.print']);
         $admin->assignRole($role);
         Sanctum::actingAs($admin);
@@ -815,6 +827,7 @@ final class CreditWorkflowTest extends TestCase
         $state = $this->getJson($f['base'].'/payments')->assertOk()->json();
         $input = ['id' => (string) Str::uuid(), 'balance_version' => $state['balance_version'], 'amount' => '530.00', 'method' => 'cash_branch',
             'member_payments' => [['client_id' => $f['clients'][0]->id, 'amount' => '500.00', 'late_fee_amount' => '30.00']]];
+
         return $f + compact('input', 'state');
     }
 
@@ -842,7 +855,10 @@ final class CreditWorkflowTest extends TestCase
     public function test_fee_only_payment_has_receipt_and_client_control_without_entering_a_cut(): void
     {
         $f = $this->separateFeeFixture();
-        $input = $f['input']; $input['amount'] = '20.00'; $input['member_payments'][0]['amount'] = '0.00'; $input['member_payments'][0]['late_fee_amount'] = '20.00';
+        $input = $f['input'];
+        $input['amount'] = '20.00';
+        $input['member_payments'][0]['amount'] = '0.00';
+        $input['member_payments'][0]['late_fee_amount'] = '20.00';
         $this->postJson($f['base'].'/payments', $input)->assertOk()->assertJsonPath('members.0.late_fee_paid', '20.00');
         $this->getJson('/api/credit/receipts/'.$input['id'])->assertOk()->assertJsonPath('amount', '20.00')->assertJsonPath('installment_amount', '0.00')->assertJsonPath('late_fee_amount', '20.00');
         $date = now('America/Cancun')->toDateString();
@@ -853,11 +869,15 @@ final class CreditWorkflowTest extends TestCase
     public function test_simple_payment_rejects_excess_mora_or_wrong_total_without_partial_writes(): void
     {
         $f = $this->separateFeeFixture();
-        $bad = $f['input']; $bad['member_payments'][0]['late_fee_amount'] = '1000.00'; $bad['amount'] = '1500.00';
+        $bad = $f['input'];
+        $bad['member_payments'][0]['late_fee_amount'] = '1000.00';
+        $bad['amount'] = '1500.00';
         $this->postJson($f['base'].'/payments', $bad)->assertUnprocessable();
-        $bad = $f['input']; $bad['amount'] = '529.00';
+        $bad = $f['input'];
+        $bad['amount'] = '529.00';
         $this->postJson($f['base'].'/payments', $bad)->assertUnprocessable();
-        $bad = $f['input']; $bad['member_payments'][0]['client_id'] = (string) Str::uuid();
+        $bad = $f['input'];
+        $bad['member_payments'][0]['client_id'] = (string) Str::uuid();
         $this->postJson($f['base'].'/payments', $bad)->assertUnprocessable();
         $this->assertDatabaseCount('credit_payments', 0);
         $this->assertDatabaseCount('late_fee_payment_allocations', 0);
@@ -1577,16 +1597,152 @@ final class CreditWorkflowTest extends TestCase
         $this->assertDatabaseCount('document_versions', 1);
     }
 
-    public function test_authorization_document_uses_frozen_credit_terms_and_date(): void
+    public function test_first_credit_authorization_form_has_names_zero_history_and_blank_new_conditions(): void
     {
         $f = $this->deliveryFixture();
         $url = '/api/documents/sources/credit/'.$f['loan']['id'];
         $id = $this->postJson($url, ['kind' => 'authorization'])->assertOk()->json('id');
         $html = $this->getJson('/api/documents/versions/'.$id)->assertOk()->json('html');
-        $this->assertStringContainsString($f['delivery']['first_due_on'], $html);
-        $this->assertStringContainsString('22000.00', $html);
+        $this->assertStringNotContainsString('PRIMER PAGO PACTADO', $html);
+        $this->assertStringNotContainsString('22000.00', $html);
+        $this->assertStringContainsString('data-field="previous-cycle">0</span>', $html);
+        $this->assertStringContainsString('data-field="new-cycle">1</span>', $html);
+        $this->assertStringContainsString('data-field="previous-amount">0.00</td>', $html);
+        foreach (['request', 'previous-rate', 'proposed-start', 'authorized-rate', 'promoter', 'authorized'] as $field) {
+            $this->assertStringContainsString('data-field="'.$field.'"></span>', $html);
+        }
+        foreach (['new-amount', 'preapproved-amount', 'approved-amount'] as $field) {
+            $this->assertStringContainsString('data-field="'.$field.'"></td>', $html);
+        }
+        $this->assertStringContainsString($f['clients'][0]->first_name, $html);
         $this->postJson($url, ['kind' => 'authorization'])->assertOk()->assertJsonPath('id', $id);
         $this->assertDatabaseCount('document_versions', 1);
+    }
+
+    public function test_new_group_can_print_authorization_before_creating_or_approving_credit_and_keeps_versions(): void
+    {
+        $f = $this->fixture();
+        $url = '/api/documents/sources/team/'.$f['team']->id;
+        $this->getJson($url)->assertOk()->assertJsonPath('can_issue_authorization', true);
+        $id = $this->postJson($url, ['kind' => 'authorization'])->assertOk()->json('id');
+        $this->postJson($url, ['kind' => 'authorization'])->assertOk()->assertJsonPath('id', $id);
+        $original = DB::table('document_versions')->where('id', $id)->first();
+        $this->assertSame(3, $original->template_version);
+        $snapshot = json_decode($original->snapshot, true);
+        $this->assertSame(0, $snapshot['previous_cycle']);
+        $this->assertSame(1, $snapshot['new_cycle']);
+        $this->assertCount(3, $snapshot['members']);
+        $this->assertDatabaseCount('loan_applications', 0);
+        $f['clients'][0]->update(['first_name' => 'Nombre corregido']);
+        $next = $this->postJson($url, ['kind' => 'authorization'])->assertOk()->json('id');
+        $this->assertNotSame($id, $next);
+        $this->assertSame($original->html, DB::table('document_versions')->where('id', $id)->value('html'));
+        $this->assertSame(2, DB::table('document_versions')->where('id', $next)->value('source_version'));
+        $this->postJson($url, ['kind' => 'contract_reference'])->assertUnprocessable();
+        $this->assertDatabaseCount('document_versions', 2);
+        $other = Branch::create(['name' => 'Sucursal ajena', 'is_active' => true]);
+        $f['manager']->forceFill(['branch_id' => $other->id])->save();
+        Sanctum::actingAs($f['manager']);
+        $this->getJson($url)->assertNotFound();
+        $this->getJson('/api/documents/versions/'.$next)->assertNotFound();
+    }
+
+    public function test_renewal_form_only_after_finishing_credit_uses_previous_amounts_and_rate_by_group_uuid(): void
+    {
+        $f = $this->collectionFixture('cash_branch');
+        $url = '/api/documents/sources/team/'.$f['team']->id;
+        $this->getJson($url)->assertOk()->assertJsonPath('can_issue_authorization', false);
+        $this->postJson($url, ['kind' => 'authorization'])->assertConflict();
+        // Settlement is covered separately by collection tests; this fixture represents its persisted result.
+        DB::table('loan_applications')->where('id', $f['loan']['id'])->update(['status' => 'pagado']);
+        $terms = LoanApplication::findOrFail($f['loan']['id'])->approved_snapshot;
+        // An unrelated, identically named group must not be included in cycle or amount history.
+        $other = Team::create(['branch_id' => $f['branch']->id, 'name' => $f['team']->name, 'created_by' => $f['manager']->id]);
+        (new LoanApplication)->forceFill(['team_id' => $other->id, 'branch_id' => $f['branch']->id, 'promoter_id' => $f['user']->id, 'rate_id' => $f['rate']->id, 'approved_snapshot' => $terms, 'status' => 'pagado', 'total_requested' => '1000'])->save();
+        $new = Client::create(['branch_id' => $f['branch']->id, 'curp' => 'NEW'.Str::uuid(), 'first_name' => 'Nueva', 'last_name' => 'Integrante', 'status' => 'prospecto']);
+        TeamMembership::create(['branch_id' => $f['branch']->id, 'team_id' => $f['team']->id, 'client_id' => $new->id, 'role_in_group' => 'integrante']);
+        $id = $this->postJson($url, ['kind' => 'authorization'])->assertOk()->json('id');
+        $row = DB::table('document_versions')->where('id', $id)->first();
+        $snapshot = json_decode($row->snapshot, true);
+        $this->assertSame(1, $snapshot['previous_cycle']);
+        $this->assertSame(2, $snapshot['new_cycle']);
+        $this->assertSame($f['loan']['id'], $snapshot['previous_credit_id']);
+        $this->assertSame($terms['rate'], $snapshot['previous_rate']);
+        foreach ($terms['members'] as $member) {
+            $this->assertSame($member['amount_approved'], collect($snapshot['members'])->firstWhere('client_id', $member['client_id'])['previous_amount']);
+        }
+        $this->assertSame('0.00', collect($snapshot['members'])->firstWhere('client_id', $new->id)['previous_amount']);
+        $this->assertStringContainsString('data-field="new-amount"></td>', $row->html);
+        $this->assertStringNotContainsString('PRIMER PAGO PACTADO', $row->html);
+        $this->postJson('/api/documents/sources/credit/'.$f['loan']['id'], ['kind' => 'authorization'])->assertOk();
+        $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk();
+    }
+
+    public function test_payment_control_has_sixteen_blank_weeks_guarantees_signatures_and_conditional_bank_accounts(): void
+    {
+        foreach (['cash_branch', 'bank_deposit'] as $method) {
+            $f = $this->deliveryFixture($method, $method);
+            $settings = ['complaints_phone' => '999-111-2222', 'advisor_phone' => '983-111-2222', 'manager_phone' => '983-333-4444', 'regional_phone' => '983-555-6666',
+                'bank_accounts' => [['bank' => 'BANCO DE PRUEBA', 'holder' => 'EMPRESA DE PRUEBA', 'account' => '0012345678', 'clabe' => '012345678901234567'], ['bank' => 'SEGUNDO BANCO', 'holder' => 'EMPRESA', 'account' => '00009876', 'clabe' => '']]];
+            DB::table('document_profiles')->where('scope', 'general')->update(['fields' => json_encode(['_payment_control' => $settings])]);
+            $url = '/api/documents/sources/credit/'.$f['loan']['id'];
+            $id = $this->postJson($url, ['kind' => 'payment_control'])->assertOk()->json('id');
+            $this->postJson($url, ['kind' => 'payment_control'])->assertOk()->assertJsonPath('id', $id);
+            $row = DB::table('document_versions')->where('id', $id)->first();
+            $snapshot = json_decode($row->snapshot, true);
+            $terms = LoanApplication::findOrFail($f['loan']['id'])->approved_snapshot;
+            $this->assertCount(16, $snapshot['schedule']);
+            $this->assertSame($f['delivery']['first_due_on'], $snapshot['schedule'][0]['due_on']);
+            $this->assertSame(CarbonImmutable::parse($f['delivery']['first_due_on'])->addWeeks(15)->toDateString(), $snapshot['schedule'][15]['due_on']);
+            $this->assertSame($terms['members'][0]['estimate']['guarantee'], $snapshot['members'][0]['base']);
+            $this->assertSame($terms['totals']['weekly_payment'], $snapshot['weekly_total']);
+            $this->assertSame(1, $snapshot['cycle']);
+            $this->assertSame(48, substr_count($row->html, 'class="weekly-cell"'));
+            $this->assertStringContainsString('size:letter landscape', $row->html);
+            $this->assertStringContainsString($terms['members'][0]['name'], $row->html);
+            $this->assertStringContainsString('999-111-2222', $row->html);
+            $this->assertSame($method === 'bank_deposit', str_contains($row->html, 'data-section="bank-accounts"'));
+            if ($method === 'bank_deposit') {
+                $this->assertStringContainsString('0012345678', $row->html);
+                $this->assertStringContainsString('012345678901234567', $row->html);
+                $this->assertStringContainsString('SEGUNDO BANCO', $row->html);
+            } else {
+                $this->assertStringNotContainsString('0012345678', $row->html);
+                $this->assertStringNotContainsString('BANCO DE PRUEBA', $row->snapshot);
+            }
+            $this->postJson('/api/documents/versions/'.$id.'/print')->assertOk()->assertJsonPath('html', $row->html);
+            $this->assertDatabaseCount('client_accounts', 0);
+            $settings['manager_phone'] = '983-999-8888';
+            DB::table('document_profiles')->where('scope', 'general')->update(['fields' => json_encode(['_payment_control' => $settings])]);
+            $new = $this->postJson($url, ['kind' => 'payment_control'])->assertOk()->json('id');
+            $this->assertNotSame($id, $new);
+            $this->assertSame($row->html, DB::table('document_versions')->where('id', $id)->value('html'));
+            $other = Branch::create(['name' => 'Otra sucursal', 'is_active' => true]);
+            $f['cashier']->forceFill(['branch_id' => $other->id])->save();
+            Sanctum::actingAs($f['cashier']);
+            $this->getJson('/api/documents/versions/'.$id)->assertNotFound();
+        }
+    }
+
+    public function test_payment_control_requires_authorization_and_date_and_preserves_actual_delivery_date(): void
+    {
+        $f = $this->fixture();
+        $loan = $this->postJson('/api/credit/applications', $f['payload'])->assertCreated()->json();
+        $this->postJson('/api/documents/sources/credit/'.$loan['id'], ['kind' => 'payment_control'])->assertConflict();
+        $this->postJson('/api/documents/sources/team/'.$f['team']->id, ['kind' => 'payment_control'])->assertUnprocessable();
+        $f = $this->deliveryFixture('cash_branch', 'cash_branch');
+        $url = '/api/documents/sources/credit/'.$f['loan']['id'];
+        $before = $this->postJson($url, ['kind' => 'payment_control'])->assertOk()->json('id');
+        $this->assertNull(json_decode(DB::table('document_versions')->where('id', $before)->value('snapshot'), true)['start_on']);
+        $this->postJson($f['base'].'/disbursement', $f['delivery'])->assertOk();
+        $after = $this->postJson($url, ['kind' => 'payment_control'])->assertOk()->json('id');
+        $this->assertNotSame($before, $after);
+        $snapshot = json_decode(DB::table('document_versions')->where('id', $after)->value('snapshot'), true);
+        $this->assertSame($f['delivery']['disbursed_on'], $snapshot['start_on']);
+        $terms = LoanApplication::findOrFail($f['loan']['id'])->approved_snapshot;
+        unset($terms['first_due_on']);
+        DB::table('loan_applications')->where('id', $f['loan']['id'])->update(['approved_snapshot' => json_encode($terms)]);
+        $this->postJson($url, ['kind' => 'payment_control'])->assertConflict();
     }
 
     public function test_schedule_document_preserves_sixteen_authorized_dates_and_amounts(): void

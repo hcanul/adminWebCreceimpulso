@@ -11,7 +11,9 @@
           ><h2>Elige el expediente o crédito</h2>
           <p>
             Desde Clientes abre «Documentos» para generar el expediente y el acta de instalación.
-            Desde un crédito autorizado abre «Documentos» para emitir su acta de autorización.
+            Desde Grupos abre «Acta para nueva solicitud» para preparar el primer crédito o la
+            renovación al terminar el ciclo. Desde un crédito autorizado abre «Documentos» para
+            contrato y calendario.
           </p>
           <q-btn
             v-if="auth.can('intake.access')"
@@ -31,19 +33,30 @@
         no-caps
         icon="arrow_back"
         label="Volver"
-        :to="type === 'file' ? '/clientes' : `/solicitudes-credito/${id}`"
+        :to="
+          type === 'file'
+            ? '/clientes'
+            : type === 'team'
+              ? `/grupos/${id}`
+              : `/solicitudes-credito/${id}`
+        "
       />
       <q-banner v-if="error" role="alert" class="bg-red-1 text-negative"
         >{{ error }}<q-btn flat label="Reintentar" @click="load" /></q-banner
       ><q-linear-progress v-if="loading" indeterminate />
       <div v-if="data" class="q-my-md">
-        <q-banner v-if="!data.can_issue" class="bg-orange-1"
-          >Primero autoriza el crédito para emitir el acta.</q-banner
+        <q-banner v-if="!data.can_issue && type === 'credit'" class="bg-orange-1"
+          >El contrato y el calendario requieren un crédito autorizado.</q-banner
         >
         <q-banner v-if="type === 'credit'" class="bg-orange-1 q-mb-md"
           >El contrato y el pagaré grupal para revisión reúnen las condiciones autorizadas. Faltan
           los datos de celebración y la revisión del texto definitivo antes de usarlo para
           firma.</q-banner
+        >
+        <q-banner v-if="type !== 'file'" class="bg-grey-2 q-mb-md"
+          >El acta es un formato para la nueva solicitud: conserva los datos del ciclo terminado y
+          deja en blanco las nuevas condiciones. Se emite para grupos nuevos o al terminar el
+          crédito vigente.</q-banner
         >
         <div class="row q-gutter-sm">
           <q-btn
@@ -52,7 +65,12 @@
             color="primary"
             no-caps
             :label="`Generar ${kind.label}`"
-            :disable="busy || !data.can_issue"
+            :disable="
+              busy ||
+              (kind.value === 'authorization'
+                ? !(data.can_issue_authorization ?? data.can_issue)
+                : !data.can_issue)
+            "
             @click="issue(kind.value)"
           />
         </div>
@@ -67,7 +85,12 @@
               {{ doc.created_at }} · {{ doc.actor_name }} · Plantilla {{ doc.template_version }}
             </p>
             <p class="text-caption">{{ doc.id }}</p>
-            <q-badge v-if="doc.source_version !== data.source_version" color="orange-9"
+            <q-badge
+              v-if="
+                !['authorization', 'payment_control'].includes(doc.kind) &&
+                doc.source_version !== data.source_version
+              "
+              color="orange-9"
               >Versión anterior</q-badge
             ><q-btn
               flat
@@ -179,8 +202,9 @@ const id = computed(() => String((route.params as { id?: string }).id ?? '')),
 const labels: Record<string, string> = {
   dossier: 'Expediente del cliente',
   installation: 'Acta de instalación',
-  authorization: 'Acta de autorización',
+  authorization: 'Acta de autorización para nueva solicitud',
   schedule: 'Calendario de pagos',
+  payment_control: 'Control de pagos semanales',
   contract_review: 'Contrato para revisión',
   promissory_review: 'Pagaré grupal para revisión',
   contract_reference: 'Contrato y anexos de referencia para revisión',
@@ -189,7 +213,15 @@ const labels: Record<string, string> = {
 const kinds = computed(() =>
   (type.value === 'file'
     ? ['dossier', 'installation']
-    : ['authorization', 'schedule', 'contract_reference', 'promissory_reference']
+    : type.value === 'team'
+      ? ['authorization']
+      : [
+          'authorization',
+          'schedule',
+          'payment_control',
+          'contract_reference',
+          'promissory_reference',
+        ]
   ).map((value) => ({
     value,
     label: labels[value],

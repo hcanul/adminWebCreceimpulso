@@ -17,6 +17,14 @@
           <p class="uuid-text">{{ team.id }}</p>
         </div>
         <div class="q-gutter-sm">
+          <q-btn
+            outline
+            color="primary"
+            icon="description"
+            no-caps
+            label="Acta para nueva solicitud"
+            :to="`/documentos/team/${team.id}`"
+          />
           <q-btn outline color="primary" label="Editar grupo" no-caps @click="openEdit" /><q-btn
             color="primary"
             icon="person_add"

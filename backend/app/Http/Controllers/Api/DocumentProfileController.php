@@ -25,6 +25,16 @@ final class DocumentProfileController extends Controller
         foreach (DocumentProfiles::FIELDS as $field) {
             $rules['fields.'.$field] = 'present|nullable|string|max:600';
         }
+        $rules['payment_control'] = 'sometimes|array:'.implode(',', DocumentProfiles::CONTROL_PHONES).',bank_accounts';
+        foreach (DocumentProfiles::CONTROL_PHONES as $field) {
+            $rules['payment_control.'.$field] = 'sometimes|nullable|string|max:60';
+        }
+        $rules['payment_control.bank_accounts'] = 'sometimes|array|max:10';
+        $rules['payment_control.bank_accounts.*'] = 'required|array:bank,holder,account,clabe';
+        $rules['payment_control.bank_accounts.*.bank'] = 'required|string|max:100';
+        $rules['payment_control.bank_accounts.*.holder'] = 'present|nullable|string|max:150';
+        $rules['payment_control.bank_accounts.*.account'] = 'present|nullable|string|max:40|required_without:payment_control.bank_accounts.*.clabe';
+        $rules['payment_control.bank_accounts.*.clabe'] = 'present|nullable|digits:18|required_without:payment_control.bank_accounts.*.account';
         $data = $request->validate($rules);
         $data['version'] = (int) $data['version'];
         $action->execute($request->user(), $scope, $data);

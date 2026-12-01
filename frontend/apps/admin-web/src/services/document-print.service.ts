@@ -12,7 +12,11 @@ export function openDocumentPrintWindow(): Window {
 }
 
 /** Keep stored document text intact. Only the isolated print copy gets a non-printing toolbar. */
-export async function renderDocumentPrintWindow(target: Window, html: string): Promise<void> {
+export async function renderDocumentPrintWindow(
+  target: Window,
+  html: string,
+  beforePrint?: (document: Document) => void,
+): Promise<void> {
   if (target.closed)
     throw new Error('La pestaña de impresión se cerró. Vuelve a pulsar Imprimir para abrirla.');
   const parsed = new DOMParser().parseFromString(html, 'text/html');
@@ -74,6 +78,7 @@ export async function renderDocumentPrintWindow(target: Window, html: string): P
     if (timer !== undefined) clearTimeout(timer);
   }
   if (!target.closed) {
+    beforePrint?.(target.document);
     target.focus();
     target.print();
   }

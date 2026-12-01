@@ -21,7 +21,16 @@ final class IssueDocumentAction
     {
         return DB::transaction(function () use ($actor, $type, $sourceId, $kind) {
             $source = app(DocumentAccess::class)->source($actor, $type, $sourceId, true);
-            abort_unless(in_array($kind, $type === 'file' ? ['dossier', 'installation'] : ['authorization', 'schedule', 'contract_review', 'promissory_review', 'contract_reference', 'promissory_reference'], true), 422, 'Formato no disponible para este registro.');
+            abort_unless(in_array($kind, $type === 'file' ? ['dossier', 'installation'] : ['authorization', 'payment_control', 'schedule', 'contract_review', 'promissory_review', 'contract_reference', 'promissory_reference'], true), 422, 'Formato no disponible para este registro.');
+            if ($kind === 'payment_control') {
+                abort_unless($type === 'credit', 422, 'El control de pagos requiere un crédito autorizado.');
+
+                return app(IssuePaymentControlAction::class)->execute($actor, $source);
+            }
+            if ($kind === 'authorization') {
+                return app(IssueAuthorizationFormAction::class)->execute($actor, $type, $source);
+            }
+            abort_if($type === 'team', 422, 'Desde el grupo solamente se emite el acta para nueva solicitud.');
             if ($type === 'credit') {
                 abort_unless($source->approved_snapshot && $source->approved_at, 409, 'Primero autoriza el crédito.');
             }

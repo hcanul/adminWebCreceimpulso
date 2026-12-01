@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\DocumentProfileController;
 use App\Http\Controllers\Api\GuaranteeController;
 use App\Http\Controllers\Api\IntakeController;
+use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\OperationalReportController;
 use App\Http\Controllers\Api\PaymentReceiptController;
 use App\Http\Controllers\Api\PaymentReversalController;
@@ -48,7 +49,7 @@ Route::middleware(['auth:sanctum', RequireActiveSession::class, RequireStaffAcco
 
 // Rutas protegidas de ejemplo
 Route::middleware(['auth:sanctum', RequireActiveSession::class, RequireStaffAccount::class])->group(function () {
-    Route::post('/onboarding/admin-web/start', \App\Http\Controllers\Api\OnboardingController::class)->middleware('throttle:30,1');
+    Route::post('/onboarding/admin-web/start', OnboardingController::class)->middleware('throttle:30,1');
     Route::get('/dashboard', DashboardController::class)->middleware('throttle:60,1');
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -136,8 +137,8 @@ Route::middleware(['auth:sanctum', RequireActiveSession::class, RequireStaffAcco
 
 Route::middleware(['auth:sanctum', RequireActiveSession::class, RequireStaffAccount::class])->prefix('documents')->group(function () {
     $c = DocumentController::class;
-    Route::get('/sources/{type}/{source}', [$c, 'index'])->whereIn('type', ['file', 'credit'])->whereUuid('source');
-    Route::post('/sources/{type}/{source}', [$c, 'issue'])->whereIn('type', ['file', 'credit'])->whereUuid('source')->middleware('throttle:20,1');
+    Route::get('/sources/{type}/{source}', [$c, 'index'])->whereIn('type', ['file', 'credit', 'team'])->whereUuid('source');
+    Route::post('/sources/{type}/{source}', [$c, 'issue'])->whereIn('type', ['file', 'credit', 'team'])->whereUuid('source')->middleware('throttle:20,1');
     Route::get('/versions/{id}', [$c, 'show'])->whereUuid('id');
     Route::post('/versions/{id}/print', [$c, 'print'])->whereUuid('id')->middleware('throttle:10,1,document-print');
     Route::post('/versions/{id}/signed', [$c, 'attach'])->whereUuid('id')->middleware('throttle:10,1');

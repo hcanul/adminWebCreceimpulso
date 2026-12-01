@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\ClientAccess\Actions\PrintContractAccessAction;
 use App\Domains\Documents\Actions\IssueDocumentAction;
+use App\Domains\Documents\Services\AuthorizationForm;
 use App\Domains\Documents\Services\DocumentAccess;
 use App\Http\Controllers\Controller;
+use App\Models\Team;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,12 +24,15 @@ final class DocumentController extends Controller
             $document->signed_files = $files[$document->id] ?? [];
         }
 
-        return response()->json(['source_version' => $type === 'file' ? $record->version : $record->authorization_version, 'can_issue' => $type === 'file' || (bool) $record->approved_snapshot, 'documents' => $documents])->header('Cache-Control', 'private, no-store');
+        $team = $type === 'team' ? $record : ($type === 'credit' ? Team::findOrFail($record->team_id) : null);
+        $canAuthorization = $team && $team->memberships()->exists() && app(AuthorizationForm::class)->available($team);
+
+        return response()->json(['can_issue_authorization' => (bool) $canAuthorization, 'source_version' => $type === 'file' ? $record->version : ($type === 'team' ? ($documents->first()?->source_version ?? 1) : $record->authorization_version), 'can_issue' => $type === 'file' || ($type === 'team' ? $canAuthorization : (bool) $record->approved_snapshot), 'documents' => $documents])->header('Cache-Control', 'private, no-store');
     }
 
     public function issue(Request $request, IssueDocumentAction $action, string $type, string $source)
     {
-        $v = $request->validate(['kind' => 'required|in:dossier,installation,authorization,schedule,contract_review,promissory_review,contract_reference,promissory_reference']);
+        $v = $request->validate(['kind' => 'required|in:dossier,installation,authorization,payment_control,schedule,contract_review,promissory_review,contract_reference,promissory_reference']);
 
         return response()->json(['id' => $action->execute($request->user(), $type, $source, $v['kind'])]);
     }

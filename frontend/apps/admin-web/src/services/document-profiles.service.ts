@@ -1,5 +1,22 @@
 import { api } from './http';
+export interface PaymentControlSettings {
+  complaints_phone: string;
+  advisor_phone: string;
+  manager_phone: string;
+  regional_phone: string;
+  bank_accounts: Array<{ bank: string; holder: string; account: string; clabe: string }>;
+}
+export function emptyPaymentControl(): PaymentControlSettings {
+  return {
+    complaints_phone: '',
+    advisor_phone: '',
+    manager_phone: '',
+    regional_phone: '',
+    bank_accounts: [],
+  };
+}
 export interface DocumentProfile {
+  payment_control: PaymentControlSettings;
   scope: string;
   version: number;
   use_general: boolean;
@@ -17,6 +34,7 @@ export interface ProfileResult {
     source: string;
     version: number;
     fields: DocumentProfile['fields'];
+    payment_control: PaymentControlSettings;
     missing: string[];
   };
 }

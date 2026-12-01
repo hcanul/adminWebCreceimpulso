@@ -29,6 +29,7 @@ export const alerts = {
     title: string,
     text: string,
     confirmButtonText = 'Sí, continuar',
+    onConfirm?: () => void,
   ): Promise<boolean> {
     const result = await dialog.fire({
       titleText: title,
@@ -37,6 +38,9 @@ export const alerts = {
       showCancelButton: true,
       confirmButtonText,
       focusCancel: true,
+      preConfirm: () => {
+        onConfirm?.();
+      },
       allowOutsideClick: false,
     });
     return result.isConfirmed;

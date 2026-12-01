@@ -19,6 +19,7 @@ export interface IssuedDocument {
 export interface DocumentIndex {
   source_version: number;
   can_issue: boolean;
+  can_issue_authorization?: boolean;
   documents: IssuedDocument[];
 }
 export const documentsService = {
