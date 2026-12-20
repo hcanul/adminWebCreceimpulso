@@ -1,0 +1,64 @@
+# frontend/apps/staff-app/src/components/ReviewFileFields.vue
+
+Referencia estática; código fuente: [archivo](../../../frontend/apps/staff-app/src/components/ReviewFileFields.vue).
+
+## callback@L15 · línea 15
+
+**Qué hace:** Callback anónimo utilizado en schema.filter.
+
+**Base de la explicación:** Descripción estructural extraída del AST; propósito de negocio no revisado individualmente.
+
+```ts
+(field)
+```
+
+**Entradas:** Recibe los parámetros listados y puede capturar contexto del cierre. Su contrato lo define la llamada contenedora.
+
+| Parámetro | Tipo declarado | Opcional/default | Significado |
+|---|---|---|---|
+| field | No declarado explícitamente | Requerido | Significado contextual; ver explicación del método y tipo de entrada. |
+
+**Salida declarada:** No declarado explícitamente
+
+**Resultado:** Ver retorno declarado, expresiones devueltas y llamadas observadas. No es una API pública independiente.
+
+**Expresiones de retorno observadas:** ![<texto>, <texto>, <texto>, <texto>].includes(field.name)
+
+**Llamadas directas observadas:** [<texto>, <texto>, <texto>, <texto>].includes
+
+**Validaciones/errores:** No identificados directamente; revisar funciones llamadas.
+
+**Efectos y dependencias:** No se identificó un efecto externo directo por estas reglas. Puede existir a través de funciones llamadas o callbacks; no se afirma pureza.
+
+**Evidencia:** frontend/apps/staff-app/src/components/ReviewFileFields.vue:15, hasta línea 15. Resolución dinámica e inferencia de tipos completa pendientes de revisión.
+
+## display · línea 17
+
+**Qué hace:** Realiza display dentro de staff-app. La interpretación específica se apoya en la firma, llamadas y retornos documentados.
+
+**Base de la explicación:** Propósito inferido por nombre y estructura; no equivale a una explicación manual exhaustiva del negocio.
+
+```ts
+(value: unknown)
+```
+
+**Entradas:** Tipos declarados y valores opcionales figuran en la tabla. Las propiedades internas de DTO/Request están en su definición; no se inventa un esquema adicional.
+
+| Parámetro | Tipo declarado | Opcional/default | Significado |
+|---|---|---|---|
+| value | unknown | Requerido | Significado contextual; ver explicación del método y tipo de entrada. |
+
+**Salida declarada:** No declarado explícitamente
+
+**Resultado:** El retorno declarado es el contrato explícito. Las expresiones observadas no son prueba de tipo cuando no existe anotación.
+
+**Expresiones de retorno observadas:** value === null || value === undefined || value === <texto> ? <texto> : typeof value === <texto> || typeof value === <texto> || typeof value === <texto> ? String(value) : JSON.strin
+
+**Llamadas directas observadas:** String, JSON.stringify
+
+**Validaciones/errores:** No identificados directamente; revisar funciones llamadas.
+
+**Efectos y dependencias:** No se identificó un efecto externo directo por estas reglas. Puede existir a través de funciones llamadas o callbacks; no se afirma pureza.
+
+**Evidencia:** frontend/apps/staff-app/src/components/ReviewFileFields.vue:17, hasta línea 22. Resolución dinámica e inferencia de tipos completa pendientes de revisión.
+

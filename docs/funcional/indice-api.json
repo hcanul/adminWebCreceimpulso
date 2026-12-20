@@ -1,0 +1,744 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/login",
+    "handler": "[AuthController::class, 'login']",
+    "source": "backend/routes/api.php",
+    "line": 42
+  },
+  {
+    "method": "POST",
+    "path": "/api/session/activity",
+    "handler": "SessionActivityController::class",
+    "source": "backend/routes/api.php",
+    "line": 43
+  },
+  {
+    "method": "GET",
+    "path": "/api/branches",
+    "handler": "[BranchController::class, 'index']",
+    "source": "backend/routes/api.php",
+    "line": 45
+  },
+  {
+    "method": "POST",
+    "path": "/api/branches",
+    "handler": "[BranchController::class, 'save']",
+    "source": "backend/routes/api.php",
+    "line": 46
+  },
+  {
+    "method": "PUT",
+    "path": "/api/branches/{id}",
+    "handler": "[BranchController::class, 'save']",
+    "source": "backend/routes/api.php",
+    "line": 47
+  },
+  {
+    "method": "POST",
+    "path": "/api/onboarding/admin-web/start",
+    "handler": "OnboardingController::class",
+    "source": "backend/routes/api.php",
+    "line": 52
+  },
+  {
+    "method": "GET",
+    "path": "/api/dashboard",
+    "handler": "DashboardController::class",
+    "source": "backend/routes/api.php",
+    "line": 53
+  },
+  {
+    "method": "GET",
+    "path": "/api/me",
+    "handler": "[AuthController::class, 'me']",
+    "source": "backend/routes/api.php",
+    "line": 54
+  },
+  {
+    "method": "POST",
+    "path": "/api/logout",
+    "handler": "[AuthController::class, 'logout']",
+    "source": "backend/routes/api.php",
+    "line": 55
+  },
+  {
+    "method": "POST",
+    "path": "/api/password",
+    "handler": "[AuthController::class, 'changePassword']",
+    "source": "backend/routes/api.php",
+    "line": 56
+  },
+  {
+    "method": "GET",
+    "path": "/api/intake/options",
+    "handler": "[IntakeController::class, 'options']",
+    "source": "backend/routes/api.php",
+    "line": 65
+  },
+  {
+    "method": "POST",
+    "path": "/api/intake/offline/clients",
+    "handler": "[IntakeController::class, 'createOfflineClient']",
+    "source": "backend/routes/api.php",
+    "line": 66
+  },
+  {
+    "method": "POST",
+    "path": "/api/intake/offline/teams",
+    "handler": "[IntakeController::class, 'createOfflineTeam']",
+    "source": "backend/routes/api.php",
+    "line": 67
+  },
+  {
+    "method": "POST",
+    "path": "/api/intake/offline/corrections",
+    "handler": "[IntakeController::class, 'syncCorrection']",
+    "source": "backend/routes/api.php",
+    "line": 68
+  },
+  {
+    "method": "POST",
+    "path": "/api/intake/promoters",
+    "handler": "[IntakeController::class, 'registerPromoter']",
+    "source": "backend/routes/api.php",
+    "line": 69
+  },
+  {
+    "method": "GET",
+    "path": "/api/intake/team-search",
+    "handler": "[IntakeController::class, 'searchTeams']",
+    "source": "backend/routes/api.php",
+    "line": 70
+  },
+  {
+    "method": "GET",
+    "path": "/api/intake/teams",
+    "handler": "[IntakeController::class, 'teams']",
+    "source": "backend/routes/api.php",
+    "line": 71
+  },
+  {
+    "method": "POST",
+    "path": "/api/intake/teams",
+    "handler": "[IntakeController::class, 'saveTeam']",
+    "source": "backend/routes/api.php",
+    "line": 72
+  },
+  {
+    "method": "GET",
+    "path": "/api/intake/teams/{teamId}",
+    "handler": "[IntakeController::class, 'team']",
+    "source": "backend/routes/api.php",
+    "line": 73
+  },
+  {
+    "method": "PUT",
+    "path": "/api/intake/teams/{teamId}",
+    "handler": "[IntakeController::class, 'saveTeam']",
+    "source": "backend/routes/api.php",
+    "line": 74
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/intake/teams/{teamId}/members/{membershipId}",
+    "handler": "[IntakeController::class, 'committee']",
+    "source": "backend/routes/api.php",
+    "line": 75
+  },
+  {
+    "method": "POST",
+    "path": "/api/intake/clients/lookup",
+    "handler": "[IntakeController::class, 'lookup']",
+    "source": "backend/routes/api.php",
+    "line": 76
+  },
+  {
+    "method": "GET",
+    "path": "/api/intake/client-files",
+    "handler": "[IntakeController::class, 'applications']",
+    "source": "backend/routes/api.php",
+    "line": 77
+  },
+  {
+    "method": "POST",
+    "path": "/api/intake/client-files",
+    "handler": "[IntakeController::class, 'saveApplication']",
+    "source": "backend/routes/api.php",
+    "line": 78
+  },
+  {
+    "method": "GET",
+    "path": "/api/intake/applications",
+    "handler": "[IntakeController::class, 'applications']",
+    "source": "backend/routes/api.php",
+    "line": 79
+  },
+  {
+    "method": "POST",
+    "path": "/api/intake/applications",
+    "handler": "[IntakeController::class, 'saveApplication']",
+    "source": "backend/routes/api.php",
+    "line": 80
+  },
+  {
+    "method": "GET",
+    "path": "/api/administration/document-profiles/{scope}",
+    "handler": "[DocumentProfileController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 84
+  },
+  {
+    "method": "PUT",
+    "path": "/api/administration/document-profiles/{scope}",
+    "handler": "[DocumentProfileController::class, 'save']",
+    "source": "backend/routes/api.php",
+    "line": 85
+  },
+  {
+    "method": "GET",
+    "path": "/api/administration/options",
+    "handler": "[AdministrationController::class, 'options']",
+    "source": "backend/routes/api.php",
+    "line": 87
+  },
+  {
+    "method": "GET",
+    "path": "/api/administration/users",
+    "handler": "[AdministrationController::class, 'users']",
+    "source": "backend/routes/api.php",
+    "line": 88
+  },
+  {
+    "method": "POST",
+    "path": "/api/administration/users",
+    "handler": "[AdministrationController::class, 'saveUser']",
+    "source": "backend/routes/api.php",
+    "line": 89
+  },
+  {
+    "method": "PUT",
+    "path": "/api/administration/users/{userId}",
+    "handler": "[AdministrationController::class, 'saveUser']",
+    "source": "backend/routes/api.php",
+    "line": 90
+  },
+  {
+    "method": "POST",
+    "path": "/api/administration/roles",
+    "handler": "[AdministrationController::class, 'saveRole']",
+    "source": "backend/routes/api.php",
+    "line": 91
+  },
+  {
+    "method": "PUT",
+    "path": "/api/administration/roles/{roleId}",
+    "handler": "[AdministrationController::class, 'saveRole']",
+    "source": "backend/routes/api.php",
+    "line": 92
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/reports/{kind}",
+    "handler": "OperationalReportController::class",
+    "source": "backend/routes/api.php",
+    "line": 97
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/portfolio/export",
+    "handler": "[CreditPortfolioController::class, 'export']",
+    "source": "backend/routes/api.php",
+    "line": 98
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/followup",
+    "handler": "[PortfolioFollowupController::class, 'index']",
+    "source": "backend/routes/api.php",
+    "line": 99
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/portfolio",
+    "handler": "CreditPortfolioController::class",
+    "source": "backend/routes/api.php",
+    "line": 100
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications/{id}/followup",
+    "handler": "[PortfolioFollowupController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 101
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications/{id}/followup",
+    "handler": "[PortfolioFollowupController::class, 'append']",
+    "source": "backend/routes/api.php",
+    "line": 102
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications/{id}/portfolio",
+    "handler": "[PortfolioFollowupController::class, 'classify']",
+    "source": "backend/routes/api.php",
+    "line": 103
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/receipts/{id}/reverse",
+    "handler": "PaymentReversalController::class",
+    "source": "backend/routes/api.php",
+    "line": 104
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/receipts/{id}",
+    "handler": "[PaymentReceiptController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 105
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications",
+    "handler": "[CreditController::class, 'index']",
+    "source": "backend/routes/api.php",
+    "line": 106
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications",
+    "handler": "[CreditController::class, 'store']",
+    "source": "backend/routes/api.php",
+    "line": 107
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications/{id}",
+    "handler": "[CreditController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 108
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications/{id}/statement",
+    "handler": "CreditStatementController::class",
+    "source": "backend/routes/api.php",
+    "line": 109
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications/{id}/payments",
+    "handler": "[CreditCollectionController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 110
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications/{id}/payments",
+    "handler": "[CreditCollectionController::class, 'store']",
+    "source": "backend/routes/api.php",
+    "line": 111
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications/{id}/disbursement",
+    "handler": "[CreditDisbursementController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 112
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications/{id}/disbursement",
+    "handler": "[CreditDisbursementController::class, 'store']",
+    "source": "backend/routes/api.php",
+    "line": 113
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications/{id}/authorization",
+    "handler": "[CreditAuthorizationController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 114
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications/{id}/proposal",
+    "handler": "[CreditAuthorizationController::class, 'propose']",
+    "source": "backend/routes/api.php",
+    "line": 115
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications/{id}/authorization",
+    "handler": "[CreditAuthorizationController::class, 'decide']",
+    "source": "backend/routes/api.php",
+    "line": 116
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications/{id}/review",
+    "handler": "[CreditController::class, 'review']",
+    "source": "backend/routes/api.php",
+    "line": 117
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications/{id}/review",
+    "handler": "[CreditController::class, 'updateReview']",
+    "source": "backend/routes/api.php",
+    "line": 118
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/teams/{teamId}/context",
+    "handler": "[CreditController::class, 'context']",
+    "source": "backend/routes/api.php",
+    "line": 119
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/rates",
+    "handler": "[CreditController::class, 'rates']",
+    "source": "backend/routes/api.php",
+    "line": 120
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/rates",
+    "handler": "[CreditController::class, 'saveRate']",
+    "source": "backend/routes/api.php",
+    "line": 121
+  },
+  {
+    "method": "PUT",
+    "path": "/api/credit/rates/{id}",
+    "handler": "[CreditController::class, 'saveRate']",
+    "source": "backend/routes/api.php",
+    "line": 122
+  },
+  {
+    "method": "GET",
+    "path": "/api/cash/options",
+    "handler": "[CashClosingController::class, 'options']",
+    "source": "backend/routes/api.php",
+    "line": 127
+  },
+  {
+    "method": "GET",
+    "path": "/api/cash/central/options",
+    "handler": "[CentralCashController::class, 'options']",
+    "source": "backend/routes/api.php",
+    "line": 128
+  },
+  {
+    "method": "GET",
+    "path": "/api/cash/central/export",
+    "handler": "[CentralCashController::class, 'export']",
+    "source": "backend/routes/api.php",
+    "line": 129
+  },
+  {
+    "method": "GET",
+    "path": "/api/cash/central",
+    "handler": "[CentralCashController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 130
+  },
+  {
+    "method": "GET",
+    "path": "/api/cash/closings",
+    "handler": "[CashClosingController::class, 'index']",
+    "source": "backend/routes/api.php",
+    "line": 131
+  },
+  {
+    "method": "GET",
+    "path": "/api/cash/preview",
+    "handler": "[CashClosingController::class, 'preview']",
+    "source": "backend/routes/api.php",
+    "line": 132
+  },
+  {
+    "method": "POST",
+    "path": "/api/cash/closings",
+    "handler": "[CashClosingController::class, 'store']",
+    "source": "backend/routes/api.php",
+    "line": 133
+  },
+  {
+    "method": "GET",
+    "path": "/api/cash/closings/{id}",
+    "handler": "[CashClosingController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 134
+  },
+  {
+    "method": "GET",
+    "path": "/api/cash/closings/{id}/report",
+    "handler": "[CashClosingController::class, 'report']",
+    "source": "backend/routes/api.php",
+    "line": 135
+  },
+  {
+    "method": "GET",
+    "path": "/api/documents/sources/{type}/{source}",
+    "handler": "[DocumentController::class, 'index']",
+    "source": "backend/routes/api.php",
+    "line": 140
+  },
+  {
+    "method": "POST",
+    "path": "/api/documents/sources/{type}/{source}",
+    "handler": "[DocumentController::class, 'issue']",
+    "source": "backend/routes/api.php",
+    "line": 141
+  },
+  {
+    "method": "GET",
+    "path": "/api/documents/versions/{id}",
+    "handler": "[DocumentController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 142
+  },
+  {
+    "method": "POST",
+    "path": "/api/documents/versions/{id}/print",
+    "handler": "[DocumentController::class, 'print']",
+    "source": "backend/routes/api.php",
+    "line": 143
+  },
+  {
+    "method": "POST",
+    "path": "/api/documents/versions/{id}/signed",
+    "handler": "[DocumentController::class, 'attach']",
+    "source": "backend/routes/api.php",
+    "line": 144
+  },
+  {
+    "method": "GET",
+    "path": "/api/documents/signed/{id}",
+    "handler": "[DocumentController::class, 'download']",
+    "source": "backend/routes/api.php",
+    "line": 145
+  },
+  {
+    "method": "GET",
+    "path": "/api/credit/applications/{id}/guarantee",
+    "handler": "[GuaranteeController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 149
+  },
+  {
+    "method": "POST",
+    "path": "/api/credit/applications/{id}/guarantee",
+    "handler": "[GuaranteeController::class, 'store']",
+    "source": "backend/routes/api.php",
+    "line": 150
+  },
+  {
+    "method": "POST",
+    "path": "/api/guarantees/{id}/reverse",
+    "handler": "[GuaranteeController::class, 'reverse']",
+    "source": "backend/routes/api.php",
+    "line": 151
+  },
+  {
+    "method": "POST",
+    "path": "/api/client-access/search",
+    "handler": "[ClientActivationController::class, 'search']",
+    "source": "backend/routes/api.php",
+    "line": 155
+  },
+  {
+    "method": "POST",
+    "path": "/api/client-access/clients/{client}/recovery",
+    "handler": "[ClientActivationController::class, 'recover']",
+    "source": "backend/routes/api.php",
+    "line": 156
+  },
+  {
+    "method": "POST",
+    "path": "/api/client-access/clients/{client}/activation",
+    "handler": "[ClientActivationController::class, 'issue']",
+    "source": "backend/routes/api.php",
+    "line": 157
+  },
+  {
+    "method": "POST",
+    "path": "/api/client/activate",
+    "handler": "[ClientActivationController::class, 'activate']",
+    "source": "backend/routes/api.php",
+    "line": 159
+  },
+  {
+    "method": "POST",
+    "path": "/api/client/login",
+    "handler": "[ClientSessionController::class, 'login']",
+    "source": "backend/routes/api.php",
+    "line": 161
+  },
+  {
+    "method": "GET",
+    "path": "/api/client/me",
+    "handler": "[ClientSessionController::class, 'me']",
+    "source": "backend/routes/api.php",
+    "line": 163
+  },
+  {
+    "method": "GET",
+    "path": "/api/client/push-device",
+    "handler": "[ClientPushController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 164
+  },
+  {
+    "method": "POST",
+    "path": "/api/client/push-device",
+    "handler": "[ClientPushController::class, 'store']",
+    "source": "backend/routes/api.php",
+    "line": 165
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/client/push-device",
+    "handler": "[ClientPushController::class, 'destroy']",
+    "source": "backend/routes/api.php",
+    "line": 166
+  },
+  {
+    "method": "POST",
+    "path": "/api/client/password",
+    "handler": "[ClientSessionController::class, 'password']",
+    "source": "backend/routes/api.php",
+    "line": 167
+  },
+  {
+    "method": "GET",
+    "path": "/api/client/payments",
+    "handler": "ClientPaymentsController::class",
+    "source": "backend/routes/api.php",
+    "line": 168
+  },
+  {
+    "method": "GET",
+    "path": "/api/client/statement",
+    "handler": "ClientStatementController::class",
+    "source": "backend/routes/api.php",
+    "line": 169
+  },
+  {
+    "method": "POST",
+    "path": "/api/client/logout",
+    "handler": "[ClientSessionController::class, 'logout']",
+    "source": "backend/routes/api.php",
+    "line": 170
+  },
+  {
+    "method": "GET",
+    "path": "/api/client/connection",
+    "handler": "ClientConnectionController::class",
+    "source": "backend/routes/api.php",
+    "line": 173
+  },
+  {
+    "method": "GET",
+    "path": "/api/client/demo",
+    "handler": "[ClientDemoController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 175
+  },
+  {
+    "method": "GET",
+    "path": "/api/client/demo-receipts/{receipt}",
+    "handler": "[ClientDemoController::class, 'receipt']",
+    "source": "backend/routes/api.php",
+    "line": 176
+  },
+  {
+    "method": "GET",
+    "path": "/api/messages",
+    "handler": "[AppMessageController::class, 'inbox']",
+    "source": "backend/routes/api.php",
+    "line": 179
+  },
+  {
+    "method": "POST",
+    "path": "/api/messages/{id}/read",
+    "handler": "[AppMessageController::class, 'read']",
+    "source": "backend/routes/api.php",
+    "line": 180
+  },
+  {
+    "method": "GET",
+    "path": "/api/messaging/recipients",
+    "handler": "[AppMessageController::class, 'recipients']",
+    "source": "backend/routes/api.php",
+    "line": 181
+  },
+  {
+    "method": "GET",
+    "path": "/api/messaging/branches",
+    "handler": "[AppMessageController::class, 'branches']",
+    "source": "backend/routes/api.php",
+    "line": 182
+  },
+  {
+    "method": "POST",
+    "path": "/api/messaging/send",
+    "handler": "[AppMessageController::class, 'send']",
+    "source": "backend/routes/api.php",
+    "line": 183
+  },
+  {
+    "method": "GET",
+    "path": "/api/push-device",
+    "handler": "[StaffPushController::class, 'show']",
+    "source": "backend/routes/api.php",
+    "line": 184
+  },
+  {
+    "method": "POST",
+    "path": "/api/push-device",
+    "handler": "[StaffPushController::class, 'store']",
+    "source": "backend/routes/api.php",
+    "line": 185
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/push-device",
+    "handler": "[StaffPushController::class, 'destroy']",
+    "source": "backend/routes/api.php",
+    "line": 186
+  },
+  {
+    "method": "GET",
+    "path": "/api/client/messages",
+    "handler": "[AppMessageController::class, 'inbox']",
+    "source": "backend/routes/api.php",
+    "line": 189
+  },
+  {
+    "method": "POST",
+    "path": "/api/client/messages/{id}/read",
+    "handler": "[AppMessageController::class, 'read']",
+    "source": "backend/routes/api.php",
+    "line": 190
+  },
+  {
+    "method": "GET",
+    "path": "/",
+    "handler": "function () {",
+    "source": "backend/routes/web.php",
+    "line": 6
+  },
+  {
+    "method": "GET",
+    "path": "/comprobantes/{id}/verificar",
+    "handler": "[PaymentReceiptController::class, 'verify']",
+    "source": "backend/routes/web.php",
+    "line": 10
+  }
+]

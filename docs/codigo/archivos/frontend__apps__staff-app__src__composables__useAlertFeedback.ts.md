@@ -1,0 +1,95 @@
+# frontend/apps/staff-app/src/composables/useAlertFeedback.ts
+
+Referencia estática; código fuente: [archivo](../../../frontend/apps/staff-app/src/composables/useAlertFeedback.ts).
+
+## useAlertFeedback · línea 5
+
+**Qué hace:** Realiza use alert feedback dentro de staff-app. La interpretación específica se apoya en la firma, llamadas y retornos documentados.
+
+**Base de la explicación:** Propósito inferido por nombre y estructura; no equivale a una explicación manual exhaustiva del negocio.
+
+```ts
+function useAlertFeedback(error: Ref<string>, success?: Ref<string>)
+```
+
+**Entradas:** Tipos declarados y valores opcionales figuran en la tabla. Las propiedades internas de DTO/Request están en su definición; no se inventa un esquema adicional.
+
+| Parámetro | Tipo declarado | Opcional/default | Significado |
+|---|---|---|---|
+| error | Ref<string> | Requerido | Significado contextual; ver explicación del método y tipo de entrada. |
+| success | Ref<string> | Opcional | Significado contextual; ver explicación del método y tipo de entrada. |
+
+**Salida declarada:** No declarado explícitamente
+
+**Resultado:** El retorno declarado es el contrato explícito. Las expresiones observadas no son prueba de tipo cuando no existe anotación.
+
+**Expresiones de retorno observadas:** Sin return explícito identificado en este cuerpo; los callbacks internos se documentan aparte.
+
+**Llamadas directas observadas:** watch
+
+**Validaciones/errores:** No identificados directamente; revisar funciones llamadas.
+
+**Efectos y dependencias:** No se identificó un efecto externo directo por estas reglas. Puede existir a través de funciones llamadas o callbacks; no se afirma pureza.
+
+**Evidencia:** frontend/apps/staff-app/src/composables/useAlertFeedback.ts:5, hasta línea 13. Resolución dinámica e inferencia de tipos completa pendientes de revisión.
+
+## callback@L6 · línea 6
+
+**Qué hace:** Callback anónimo utilizado en watch.
+
+**Base de la explicación:** Descripción estructural extraída del AST; propósito de negocio no revisado individualmente.
+
+```ts
+(message)
+```
+
+**Entradas:** Recibe los parámetros listados y puede capturar contexto del cierre. Su contrato lo define la llamada contenedora.
+
+| Parámetro | Tipo declarado | Opcional/default | Significado |
+|---|---|---|---|
+| message | No declarado explícitamente | Requerido | Significado contextual; ver explicación del método y tipo de entrada. |
+
+**Salida declarada:** No declarado explícitamente
+
+**Resultado:** Ver retorno declarado, expresiones devueltas y llamadas observadas. No es una API pública independiente.
+
+**Expresiones de retorno observadas:** Sin return explícito identificado en este cuerpo; los callbacks internos se documentan aparte.
+
+**Llamadas directas observadas:** alerts.error
+
+**Validaciones/errores:** No identificados directamente; revisar funciones llamadas.
+
+**Efectos y dependencias:** No se identificó un efecto externo directo por estas reglas. Puede existir a través de funciones llamadas o callbacks; no se afirma pureza.
+
+**Evidencia:** frontend/apps/staff-app/src/composables/useAlertFeedback.ts:6, hasta línea 8. Resolución dinámica e inferencia de tipos completa pendientes de revisión.
+
+## callback@L10 · línea 10
+
+**Qué hace:** Callback anónimo utilizado en watch.
+
+**Base de la explicación:** Descripción estructural extraída del AST; propósito de negocio no revisado individualmente.
+
+```ts
+(message)
+```
+
+**Entradas:** Recibe los parámetros listados y puede capturar contexto del cierre. Su contrato lo define la llamada contenedora.
+
+| Parámetro | Tipo declarado | Opcional/default | Significado |
+|---|---|---|---|
+| message | No declarado explícitamente | Requerido | Significado contextual; ver explicación del método y tipo de entrada. |
+
+**Salida declarada:** No declarado explícitamente
+
+**Resultado:** Ver retorno declarado, expresiones devueltas y llamadas observadas. No es una API pública independiente.
+
+**Expresiones de retorno observadas:** Sin return explícito identificado en este cuerpo; los callbacks internos se documentan aparte.
+
+**Llamadas directas observadas:** alerts.success
+
+**Validaciones/errores:** No identificados directamente; revisar funciones llamadas.
+
+**Efectos y dependencias:** No se identificó un efecto externo directo por estas reglas. Puede existir a través de funciones llamadas o callbacks; no se afirma pureza.
+
+**Evidencia:** frontend/apps/staff-app/src/composables/useAlertFeedback.ts:10, hasta línea 12. Resolución dinámica e inferencia de tipos completa pendientes de revisión.
+

@@ -23,20 +23,33 @@ export function receiptPrintDocument(
   rowsPerPart = 6,
 ): string {
   const letter = format === 'letter';
-  const parts: PaymentReceipt['allocations'][] = [];
+  type PrintRow = PaymentReceipt['allocations'][number] & { noPayment?: boolean; folio?: string };
+  const displayRows: PrintRow[] = [
+    ...receipt.allocations,
+    ...(receipt.unpaid_members ?? []).map((member) => ({
+      beneficiary: member.name,
+      folio: member.folio,
+      payer: '',
+      number: 0,
+      due_on: '',
+      amount: '0.00',
+      noPayment: true,
+    })),
+  ];
+  const parts: PrintRow[][] = [];
   if (letter) {
-    for (let i = 0; i < receipt.allocations.length; i += rowsPerPart)
-      parts.push(receipt.allocations.slice(i, i + rowsPerPart));
-  } else parts.push(receipt.allocations);
+    for (let i = 0; i < displayRows.length; i += rowsPerPart)
+      parts.push(displayRows.slice(i, i + rowsPerPart));
+  } else parts.push(displayRows);
   if (!parts.length) parts.push([]);
-  function copy(rows: PaymentReceipt['allocations'], index: number, recipient: string) {
+  function copy(rows: PrintRow[], index: number, recipient: string) {
     return `<article class="copy"><header><img class="brand" src="${escape(logo)}" alt="Crece Impulso"><div><strong>COMPROBANTE DE PAGO RECIBIDO</strong><p class="folio">${escape(receipt.folio)}</p><p>${escape(recipient)}${parts.length > 1 ? ` · Parte ${index + 1} de ${parts.length}` : ''}</p></div></header>
       <div class="amount">${escape(money(receipt.amount))} MXN <small>Total del comprobante</small></div>
       <div class="facts"><div><b>Crédito:</b> ${escape(receipt.credit_folio)}</div><div><b>Recibido:</b> ${escape(receipt.received_on)}</div><div><b>Medio:</b> ${receipt.method === 'bank_deposit' ? 'Depósito bancario' : 'Efectivo en sucursal'}</div><div><b>Recibió:</b> ${escape(receipt.actor_name)}</div>
       ${receipt.bank_reference ? `<div class="wide"><b>Banco / folio:</b> ${escape(receipt.bank_name)} · ${escape(receipt.bank_reference)} <b>Fecha depósito:</b> ${escape(receipt.deposited_on)}</div>` : ''}</div>
       <p class="breakdown">Cuotas: ${escape(money(receipt.installment_amount ?? receipt.amount))} · Mora: ${escape(money(receipt.late_fee_amount ?? '0.00'))}</p>
       ${receipt.status === 'reversed' ? `<div class="reversed"><strong>PAGO REVERTIDO · ${escape(receipt.reversed_on)}</strong><p>Este pago ya no abona al crédito. Se conserva su aplicación original.</p>${receipt.reversal ? `<p>${escape(receipt.reversal.actor_name)}: ${escape(receipt.reversal.reason)}</p>` : ''}</div>` : ''}
-      ${letter ? `<table><thead><tr><th>Aporta</th><th>Se aplica a</th><th>Cuota / vencimiento</th><th>Importe</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${escape(row.payer)}</td><td>${escape(row.beneficiary)}</td><td>${row.kind === 'late_fee' ? 'Mora de cuota' : 'Cuota'} ${escape(row.number)} · ${escape(row.due_on)}${row.charged_on ? `<br>Cargo ${escape(row.charged_on)}` : ''}</td><td>${escape(money(row.amount))}</td></tr>`).join('')}</tbody></table>` : rows.map((row) => `<div class="ticket-line"><b>${escape(row.beneficiary)}</b><br>Aporta: ${escape(row.payer)}<br>${row.kind === 'late_fee' ? 'Mora de cuota' : 'Cuota'} ${escape(row.number)} · ${escape(row.due_on)}${row.charged_on ? `<br>Cargo ${escape(row.charged_on)}` : ''}<strong class="line-amount">${escape(money(row.amount))}</strong></div>`).join('')}
+      ${letter ? `<table><thead><tr><th>Aporta</th><th>Se aplica a</th><th>Cuota / vencimiento</th><th>Importe</th></tr></thead><tbody>${rows.map((row) => (row.noPayment ? `<tr class="no-payment"><td>—</td><td>${escape(row.beneficiary)}<br>${escape(row.folio)}</td><td>Sin abono</td><td>${escape(money('0.00'))}</td></tr>` : `<tr><td>${escape(row.payer)}</td><td>${escape(row.beneficiary)}</td><td>${row.kind === 'late_fee' ? 'Mora de cuota' : 'Cuota'} ${escape(row.number)} · ${escape(row.due_on)}${row.charged_on ? `<br>Cargo ${escape(row.charged_on)}` : ''}</td><td>${escape(money(row.amount))}</td></tr>`)).join('')}</tbody></table>` : rows.map((row) => (row.noPayment ? `<div class="ticket-line no-payment"><b>${escape(row.beneficiary)}</b><br>${escape(row.folio)}<br>Sin abono<strong class="line-amount">${escape(money('0.00'))}</strong></div>` : `<div class="ticket-line"><b>${escape(row.beneficiary)}</b><br>Aporta: ${escape(row.payer)}<br>${row.kind === 'late_fee' ? 'Mora de cuota' : 'Cuota'} ${escape(row.number)} · ${escape(row.due_on)}${row.charged_on ? `<br>Cargo ${escape(row.charged_on)}` : ''}<strong class="line-amount">${escape(money(row.amount))}</strong></div>`)).join('')}
       <footer><img class="qr" src="${escape(qr)}" alt="QR para verificar este pago"><div><b>Verifica folio, importe y fecha al escanear.</b><p>Requiere internet. Reimprimir no registra otro pago ni acredita la liquidación del crédito.</p>${parts.length > 1 ? '<p>Cada parte repite el mismo total y QR; no son pagos adicionales. Conservar todas las partes.</p>' : ''}</div></footer></article>`;
   }
   const body = parts

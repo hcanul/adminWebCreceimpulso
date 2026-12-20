@@ -913,6 +913,46 @@ final class CreditWorkflowTest extends TestCase
         $this->getJson('/api/credit/receipts/'.$input['id'])->assertOk()->assertJsonPath('late_fee_amount', '120.00')->assertJsonPath('installment_amount', '0.00');
     }
 
+    public function test_receipt_lists_zero_abono_members_without_creating_payments_or_changing_history(): void
+    {
+        $f = $this->collectionFixture('cash_branch');
+        $state = $this->getJson($f['base'].'/payments')->assertOk()->json();
+        $input = ['id' => (string) Str::uuid(), 'balance_version' => $state['balance_version'], 'amount' => '500.00', 'method' => 'cash_branch',
+            'member_payments' => [['client_id' => $f['clients'][0]->id, 'amount' => '500.00', 'late_fee_amount' => '0.00']]];
+        $this->postJson($f['base'].'/payments', $input)->assertOk();
+        $url = '/api/credit/receipts/'.$input['id'];
+        $receipt = $this->getJson($url)->assertOk()->assertJsonPath('amount', '500.00')->assertJsonCount(2, 'unpaid_members')->json();
+        $this->assertSame([$f['clients'][1]->first_name.' '.$f['clients'][1]->last_name, $f['clients'][2]->first_name.' '.$f['clients'][2]->last_name], array_column($receipt['unpaid_members'], 'name'));
+        foreach ($receipt['unpaid_members'] as $member) {
+            $this->assertSame('0.00', $member['amount']);
+            $this->assertSame('Sin abono', $member['label']);
+        }
+        $count = DB::table('credit_payment_allocations')->count();
+        $this->getJson($url)->assertOk();
+        $this->assertDatabaseCount('credit_payments', 1);
+        $this->assertDatabaseCount('credit_payment_allocations', $count);
+        $this->assertFalse(DB::table('credit_payment_allocations')->where('amount', 0)->exists());
+        $this->assertSame(0.0, (float) DB::table('loan_installments')->where('loan_application_id', $f['loan']['id'])->where('client_id', $f['clients'][1]->id)->sum('amount_paid'));
+        $this->get($receipt['verification_url'])->assertOk()->assertDontSee($receipt['unpaid_members'][0]['name']);
+        // Later changes in the group's roster and names do not rewrite this receipt.
+        TeamMembership::where('team_id', $f['team']->id)->where('client_id', $f['clients'][1]->id)->delete();
+        $f['clients'][1]->update(['first_name' => 'Nombre corregido']);
+        $this->getJson($url)->assertOk()->assertJsonPath('unpaid_members', $receipt['unpaid_members']);
+        Sanctum::actingAs($f['manager']);
+        $this->postJson($url.'/reverse', ['id' => (string) Str::uuid(), 'balance_version' => $receipt['balance_version'], 'reason' => 'Prueba de reverso con integrantes sin abono.', 'confirmed' => true])->assertOk()->assertJsonPath('unpaid_members', $receipt['unpaid_members']);
+    }
+
+    public function test_mora_only_member_is_not_labeled_as_sin_abono(): void
+    {
+        $f = $this->collectionFixture('cash_branch');
+        $state = $this->getJson($f['base'].'/payments')->assertOk()->json();
+        $id = (string) Str::uuid();
+        $this->postJson($f['base'].'/payments', ['id' => $id, 'balance_version' => $state['balance_version'], 'amount' => '20.00', 'method' => 'cash_branch',
+            'member_payments' => [['client_id' => $f['clients'][0]->id, 'amount' => '0.00', 'late_fee_amount' => '20.00']]])->assertOk();
+        $result = $this->getJson('/api/credit/receipts/'.$id)->assertOk()->assertJsonCount(2, 'unpaid_members')->assertJsonPath('late_fee_amount', '20.00')->json();
+        $this->assertNotContains($f['clients'][0]->first_name.' '.$f['clients'][0]->last_name, array_column($result['unpaid_members'], 'name'));
+    }
+
     private function authorizationFixture(): array
     {
         $f = $this->reviewFixture();

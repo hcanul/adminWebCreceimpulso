@@ -113,6 +113,18 @@
               </td>
               <td>{{ money(row.amount) }}</td>
             </tr>
+            <tr
+              v-for="(member, index) in receipt.unpaid_members ?? []"
+              :key="`unpaid-${index}`"
+              class="no-payment"
+            >
+              <td>—</td>
+              <td>
+                {{ member.name }}<br /><small>{{ member.folio }}</small>
+              </td>
+              <td>Sin abono</td>
+              <td>{{ money('0.00') }}</td>
+            </tr>
           </tbody>
         </table>
       </div>

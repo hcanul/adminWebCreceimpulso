@@ -39,3 +39,11 @@ Los manuales por puesto se encuentran en `por-rol/` en Word, PDF y Markdown. La 
 `generadores/crear-manuales.py` contiene el catálogo de procedimientos y genera las fuentes Word y Markdown con `python-docx`. Ejecutarlo desde el proyecto no modifica la aplicación ni la base de datos. Después de editar o regenerar se deben convertir todos los Word a PDF, revisar todas las páginas y renovar el paquete descargable.
 
 La entrega se copió a Descargas en `CreceImpulso-Manuales-2026-11-19`, con índice HTML y ZIP. También se actualizaron los nombres de archivo de la carpeta habitual `CreceImpulso-Manuales`, preservando antes su edición previa en una carpeta de respaldo fechada.
+
+## Catálogo funcional complementario — 2 de diciembre de 2026
+
+Se agregó una guía independiente con 46 funciones, sus entradas/proceso/resultados, el diccionario de los 72 campos y el índice API. [Abrir documentación funcional](../funcional/README.md). Describe código inspeccionado y distingue las verificaciones pendientes; no reemplaza los Word/PDF ni certifica su actualización automática.
+
+## Referencia técnica del código
+
+La documentación por archivo, clase y función se encuentra en [docs/codigo](../codigo/README.md). Incluye firmas, parámetros, retornos, llamadas y efectos observados, con distinción entre explicación revisada e inferida.

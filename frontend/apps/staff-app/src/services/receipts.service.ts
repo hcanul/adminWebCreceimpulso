@@ -1,5 +1,6 @@
 import { api } from './http';
 export interface PaymentReceipt {
+  unpaid_members?: Array<{ name: string; folio: string; amount: string; label: string }>;
   installment_amount?: string;
   late_fee_amount?: string;
   id: string;
