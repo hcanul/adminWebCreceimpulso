@@ -122,6 +122,19 @@
               :to="`/comprobantes/${lastReceiptId}`"
             />
           </section>
+          <q-banner v-if="staleCapture" rounded class="bg-orange-1 q-mb-md">
+            El saldo cambió mientras consultabas el historial. Revisa tu captura antes de sustituir
+            los importes por las sugerencias actuales.
+            <template #action>
+              <q-btn
+                flat
+                no-caps
+                label="Actualizar importes"
+                :disable="loading"
+                @click="prepareContributions"
+              />
+            </template>
+          </q-banner>
           <q-form @submit="submit"
             ><fieldset :disabled="busy || !!pending" class="payment-fields">
               <div class="form-grid">
@@ -229,7 +242,7 @@
               label="Confirmar cobro"
               icon="payments"
               :loading="busy"
-              :disable="loading"
+              :disable="loading || staleCapture"
               class="q-mt-md"
           /></q-form>
           <q-banner v-if="pending" class="bg-orange-1 q-mt-md"
@@ -392,6 +405,8 @@ const contributions = ref<
   Array<{ key: string; client_id: string; amount: string; late_fee_amount: string }>
 >([]);
 const captureBaseline = ref('');
+const captureVersion = ref('');
+const staleCapture = computed(() => captureVersion.value !== data.value?.balance_version);
 const pending = ref<CollectionInput | null>(null);
 const bank = computed(() =>
   ['bank_deposit', 'bank_transfer'].includes(loan.value?.repayment_method ?? ''),
@@ -432,6 +447,7 @@ watch(distributed, (value) => {
   amount.value = value ?? '';
 });
 function prepareContributions() {
+  captureVersion.value = data.value?.balance_version ?? '';
   contributions.value = (data.value?.members ?? [])
     .filter((member) => cents(member.balance) > 0n)
     .map((member) => ({
@@ -462,6 +478,7 @@ async function loadHistory(page: number) {
   loading.value = true;
   try {
     await store.load(id, page);
+    if (staleCapture.value && !dirty.value) prepareContributions();
     error.value = '';
   } catch (e) {
     error.value = administrationError(e);
@@ -470,7 +487,7 @@ async function loadHistory(page: number) {
   }
 }
 async function submit() {
-  if (busy.value || pending.value || !data.value) return;
+  if (loading.value || busy.value || pending.value || !data.value || staleCapture.value) return;
   try {
     if (
       cents(amount.value) <= 0n ||
@@ -497,7 +514,7 @@ async function submit() {
       return;
     pending.value = {
       id: crypto.randomUUID(),
-      balance_version: data.value.balance_version,
+      balance_version: captureVersion.value,
       amount: decimal(cents(amount.value)),
       method: bank.value ? 'bank_deposit' : 'cash_branch',
       bank_name: bank.value ? bankName.value.trim() : null,

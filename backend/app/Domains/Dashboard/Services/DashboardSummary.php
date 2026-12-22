@@ -61,7 +61,10 @@ final class DashboardSummary
                 $payments = ['count' => (int) $totals->total, 'total' => Money::money($cash + $bank), 'cash' => Money::money($cash), 'bank' => Money::money($bank), 'scope' => $allCashiers ? ($global ? 'Todas las sucursales' : 'Tu sucursal') : 'Tus cobros'];
             }
             if ($can('cash.view') && $can('cash.close')) {
-                $uncut = DB::table('credit_payments as p')->where('p.actor_id', $actor->id)->where('p.received_on', $today)->whereNotExists(fn ($q) => $q->selectRaw('1')->from('credit_payment_reversals as r')->whereColumn('r.credit_payment_id', 'p.id'))->whereNotExists(fn ($q) => $q->selectRaw('1')->from('cash_closing_payments as c')->whereColumn('c.credit_payment_id', 'p.id'));
+                $uncut = DB::table('credit_payments as p')->where('p.actor_id', $actor->id)->where('p.received_on', $today)
+                    ->whereRaw('COALESCE(p.cash_cut_amount, p.amount) > 0')
+                    ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('credit_payment_reversals as r')->whereColumn('r.credit_payment_id', 'p.id'))
+                    ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('cash_closing_payments as c')->whereColumn('c.credit_payment_id', 'p.id'));
                 if (! $global) {
                     $uncut->where('p.branch_id', $actor->branch_id ?? '');
                 }

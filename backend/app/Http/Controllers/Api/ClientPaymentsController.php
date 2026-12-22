@@ -34,7 +34,10 @@ final class ClientPaymentsController extends Controller
                         ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('late_fee_payment_allocations as a')
                             ->join('weekly_late_fees as f', 'f.id', '=', 'a.weekly_late_fee_id')
                             ->whereColumn('a.credit_payment_id', 'p.id')
-                            ->where(fn ($w) => $w->where('f.client_id', $clientId)->orWhere('a.payer_client_id', $clientId)));
+                            ->where(fn ($w) => $w->where('f.client_id', $clientId)->orWhere('a.payer_client_id', $clientId)))
+                        ->orWhereExists(fn ($s) => $s->selectRaw('1')->from('manual_late_fee_collections as a')
+                            ->whereColumn('a.credit_payment_id', 'p.id')
+                            ->where(fn ($w) => $w->where('a.client_id', $clientId)->orWhere('a.payer_client_id', $clientId)));
                 })->orderByDesc('p.received_on')->orderByDesc('p.number')->simplePaginate(20, ['p.id'], 'page', $validated['page'] ?? 1);
             $receipts = collect($page->items())->map(function ($payment) use ($clientId) {
                 $data = app(PaymentReceipt::class)->payload($payment->id);

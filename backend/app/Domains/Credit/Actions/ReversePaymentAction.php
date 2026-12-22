@@ -62,7 +62,8 @@ final class ReversePaymentAction
                 DB::table('active_bank_payment_references')->where('credit_payment_id', $payment->id)->delete();
                 DB::table('app_messages')->where('payment_id', $payment->id)->where('kind', 'payment_received')
                     ->whereNull('cancelled_at')->update(['cancelled_at' => now(), 'updated_at' => now()]);
-                if ($loan->status === 'pagado') {
+                // La mora manual no salda una deuda que deba restituirse al revertir.
+                if ($loan->status === 'pagado' && ($changes || DB::table('late_fee_payment_allocations')->where('credit_payment_id', $payment->id)->exists())) {
                     $loan->status = 'entregado';
                     $loan->save();
                 }

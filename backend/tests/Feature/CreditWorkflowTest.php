@@ -864,6 +864,7 @@ final class CreditWorkflowTest extends TestCase
         $date = now('America/Cancun')->toDateString();
         $this->getJson('/api/cash/preview?branch_id='.$f['branch']->id.'&business_date='.$date)->assertOk()->assertJsonPath('cash_total', '0.00')->assertJsonPath('payment_count', 0);
         $this->getJson('/api/cash/central?from='.$date.'&to='.$date)->assertOk()->assertJsonPath('summary.cash_gross', '0.00');
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('payments.total', '20.00')->assertJsonMissing(['to' => '/cortes']);
     }
 
     public function test_simple_payment_rejects_negative_mora_or_wrong_total_without_partial_writes(): void
@@ -903,14 +904,102 @@ final class CreditWorkflowTest extends TestCase
         $this->assertDatabaseCount('manual_late_fee_collections', 1);
     }
 
-    public function test_manual_mora_can_be_collected_when_calculated_mora_is_zero(): void
+    private function manualFeeFixture(): array
     {
         $f = $this->collectionFixture('cash_branch');
-        $state = $this->getJson($f['base'].'/payments')->json();
-        $input = ['id' => (string) Str::uuid(), 'balance_version' => $state['balance_version'], 'amount' => '120.00', 'method' => 'cash_branch',
+        $input = ['id' => (string) Str::uuid(), 'balance_version' => $f['payment']['balance_version'], 'amount' => '120.00', 'method' => 'cash_branch',
             'member_payments' => [['client_id' => $f['clients'][0]->id, 'amount' => '0.00', 'late_fee_amount' => '120.00']]];
+
+        return $f + compact('input');
+    }
+
+    public function test_manual_mora_can_be_collected_when_calculated_mora_is_zero(): void
+    {
+        $f = $this->manualFeeFixture();
+        $input = $f['input'];
         $this->postJson($f['base'].'/payments', $input)->assertOk()->assertJsonPath('members.0.late_fee_paid', '120.00')->assertJsonPath('members.0.late_fee_balance', '0.00');
         $this->getJson('/api/credit/receipts/'.$input['id'])->assertOk()->assertJsonPath('late_fee_amount', '120.00')->assertJsonPath('installment_amount', '0.00');
+    }
+
+    public function test_followup_role_can_review_debt_but_cannot_collect_or_reverse_manual_fees(): void
+    {
+        $f = $this->manualFeeFixture();
+        $url = $f['base'].'/payments';
+        $this->postJson($url, $f['input'])->assertOk();
+        $receipt = '/api/credit/receipts/'.$f['input']['id'];
+        $reversal = $this->reversalInput(['payment' => $f['input']]);
+        $agent = User::factory()->create(['branch_id' => $f['branch']->id, 'is_active' => true]);
+        $agent->assignRole('Cobranza');
+        Sanctum::actingAs($agent);
+        $this->getJson($f['base'].'/statement')->assertOk();
+        $this->getJson($f['base'].'/followup')->assertOk()->assertJsonPath('can_manage', false);
+        $this->getJson($url)->assertForbidden();
+        $this->postJson($url, [...$f['input'], 'id' => (string) Str::uuid(), 'balance_version' => $reversal['balance_version']])->assertForbidden();
+        $this->getJson($receipt)->assertForbidden();
+        $this->postJson($receipt.'/reverse', $reversal)->assertForbidden();
+        $this->assertDatabaseCount('credit_payments', 1);
+        $this->assertDatabaseCount('credit_payment_reversals', 0);
+    }
+
+    public function test_manual_fee_receipt_is_visible_only_to_the_involved_client_even_after_reversal(): void
+    {
+        $f = $this->manualFeeFixture();
+        $this->postJson($f['base'].'/payments', $f['input'])->assertOk();
+        $owner = ClientAccount::create(['client_id' => $f['clients'][0]->id, 'password' => 'TestPassword123', 'is_active' => true]);
+        $other = ClientAccount::create(['client_id' => $f['clients'][1]->id, 'password' => 'TestPassword123', 'is_active' => true]);
+        Sanctum::actingAs($other, ['client:read']);
+        $this->getJson('/api/client/payments?client_id='.$owner->client_id)->assertOk()->assertJsonCount(0, 'receipts');
+        Sanctum::actingAs($owner, ['client:read']);
+        $this->getJson('/api/client/payments')->assertOk()->assertJsonCount(1, 'receipts')
+            ->assertJsonPath('receipts.0.id', $f['input']['id'])->assertJsonPath('receipts.0.personal_applied', '120.00')
+            ->assertJsonPath('receipts.0.personal_contributed', '120.00')->assertJsonMissingPath('receipts.0.allocations');
+        Sanctum::actingAs($f['manager']);
+        $this->postJson('/api/credit/receipts/'.$f['input']['id'].'/reverse', $this->reversalInput(['payment' => $f['input']]))->assertOk();
+        Sanctum::actingAs($owner, ['client:read']);
+        $this->getJson('/api/client/payments')->assertOk()->assertJsonPath('receipts.0.status', 'reversed')->assertJsonMissingPath('receipts.0.reversal');
+    }
+
+    public function test_manual_fee_payment_notifies_only_the_involved_client_once(): void
+    {
+        $f = $this->manualFeeFixture();
+        $owner = ClientAccount::create(['client_id' => $f['clients'][0]->id, 'password' => 'TestPassword123', 'is_active' => true]);
+        ClientAccount::create(['client_id' => $f['clients'][1]->id, 'password' => 'TestPassword123', 'is_active' => true]);
+        $this->postJson($f['base'].'/payments', $f['input'])->assertOk();
+        $this->postJson($f['base'].'/payments', $f['input'])->assertOk();
+        $this->assertDatabaseCount('app_messages', 1);
+        $this->assertDatabaseHas('app_messages', ['recipient_id' => $owner->id, 'kind' => 'payment_received', 'payment_id' => $f['input']['id']]);
+        Sanctum::actingAs($f['manager']);
+        $this->postJson('/api/credit/receipts/'.$f['input']['id'].'/reverse', $this->reversalInput(['payment' => $f['input']]))->assertOk();
+        $this->assertNotNull(DB::table('app_messages')->value('cancelled_at'));
+    }
+
+    public function test_manual_fee_payment_requires_a_fresh_version_even_without_weekly_policy(): void
+    {
+        $f = $this->manualFeeFixture();
+        $url = $f['base'].'/payments';
+        $input = $f['input'];
+        $version = $this->postJson($url, $input)->assertOk()->json('balance_version');
+        $this->postJson($url, $input)->assertOk();
+        $input['id'] = (string) Str::uuid();
+        $this->postJson($url, $input)->assertConflict();
+        $this->assertDatabaseCount('credit_payments', 1);
+        $input['balance_version'] = $version;
+        $this->postJson($url, $input)->assertOk()->assertJsonPath('members.0.late_fee_paid', '240.00');
+    }
+
+    public function test_reversing_only_manual_fees_does_not_reopen_a_settled_loan(): void
+    {
+        $f = $this->manualFeeFixture();
+        $url = $f['base'].'/payments';
+        $payment = $f['payment'];
+        $payment['balance_version'] = $this->postJson($url, $f['input'])->assertOk()->json('balance_version');
+        $payment['amount'] = '28160';
+        $payment['contributions'] = array_map(fn ($c, $amount) => ['client_id' => $c->id, 'payer_client_id' => $c->id, 'amount' => $amount], $f['clients'], ['11520', '10240', '6400']);
+        $this->postJson($url, $payment)->assertOk()->assertJsonPath('status', 'pagado');
+        Sanctum::actingAs($f['manager']);
+        $this->postJson('/api/credit/receipts/'.$f['input']['id'].'/reverse', $this->reversalInput(['payment' => $f['input']]))->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('members.0.balance', '0.00')
+            ->assertJsonPath('members.0.late_fee_paid', '0.00')->assertJsonPath('status', 'pagado');
     }
 
     public function test_receipt_lists_zero_abono_members_without_creating_payments_or_changing_history(): void

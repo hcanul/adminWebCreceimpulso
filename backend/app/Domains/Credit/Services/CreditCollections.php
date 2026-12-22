@@ -20,9 +20,14 @@ final class CreditCollections
     {
         $base = $rows->map(fn ($r) => [$r->id, (string) $r->amount_due, (string) $r->amount_paid])->toJson();
         $loan = $rows->isNotEmpty() ? LoanApplication::find($rows->first()->loan_application_id) : null;
-        $ledger = app(LateFeeLedger::class);
-        if ($loan && $ledger->enabled($loan)) {
-            $base .= now('America/Cancun')->toDateString().json_encode($ledger->state($loan, $rows), JSON_THROW_ON_ERROR);
+        if ($loan) {
+            $fees = app(LateFeeLedger::class)->state($loan, $rows);
+            if ($fees['enabled']) {
+                $base .= now('America/Cancun')->toDateString().json_encode($fees, JSON_THROW_ON_ERROR);
+            } elseif ($fees['manual_paid']) {
+                ksort($fees['manual_paid']);
+                $base .= json_encode($fees['manual_paid'], JSON_THROW_ON_ERROR);
+            }
         }
 
         return hash('sha256', $base);
